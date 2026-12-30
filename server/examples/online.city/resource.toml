@@ -1,0 +1,20 @@
+[resource]
+id = "online.city"
+name = "SixM Online city page"
+version = "1.1.0"
+description = "One page for homes sold by players, businesses, jobs, the day's goals and the bank. The bank moves money between cash and bank and sends it to another player with limits, a confirmation and a log; the goals are the same three for everyone each day and are paid once per account."
+scripts = ["main.lua"]
+config = "config.toml"
+# economy.transfer: deposits, withdrawals and money sent between players. economy.admin: the goals' reward. On an
+# official realm online.progression must list this resource in currency_resources.
+permissions = ["economy.read", "economy.transfer", "economy.admin", "sessions.read", "store", "sixm.ui.send", "ui.methods", "commands.register", "timers", "sixm.interact"]
+
+[dependencies]
+"online.property" = "^1.4"
+"online.business" = "^1.1"
+"online.jobs.courier" = "^1.1"
+"online.jobs.taxi" = "^1.2"
+"online.progression" = "^1.0"
+
+[client]
+ui = ["ui/city"]

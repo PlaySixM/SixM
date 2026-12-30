@@ -1,0 +1,19 @@
+# Shell scripts run on Linux hosts: always LF, also in Windows checkouts.
+*.sh text eol=lf
+deploy/docker/Dockerfile.source text eol=lf
+*.service text eol=lf
+# The launcher authenticates the staged hosting helper by its exact release bytes.
+deploy/hosting/SixM-World.ps1 text eol=lf
+# The SixM Menu patch series applies with git am only byte for byte (third_party/kerosene/README.md).
+third_party/kerosene/sixm-menu.patch -text
+# Pinned by SHA-256 in tools/hosts/host-profiles.json (files_sha256): exact bytes in every checkout.
+tools/hosts/host-files/*.json -text
+# The Linux service files and the sixm command ship in the Linux artifact.
+deploy/hosting/artifact/linux/* text eol=lf
+deploy/hosting/artifact/presets/*/launch.args text eol=lf
+deploy/docker/Dockerfile text eol=lf
+deploy/docker/compose.yaml text eol=lf
+# Our own models (client/own_models.hpp): exact bytes, their hash names what a player's PC built from them.
+content/own-models/* -text
+# Applies to upstream ViceHook byte for byte (third_party/vicehook/README.md).
+third_party/vicehook/sixm-vicehook.patch -text

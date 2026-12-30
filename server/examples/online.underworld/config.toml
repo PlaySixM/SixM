@@ -1,0 +1,286 @@
+# online.underworld: illegal money. Design, incomes and the in-game checklist: docs/SIXM_ONLINE.md "Street business".
+# In-game fiction: the goods are invented names; nothing here describes a real product or how one is made.
+enabled = true
+currency = "USD"
+tick_ms = 500
+blip_m = 200              # games before 0.2.47 show a place's map mark within this many metres (0: no marks for any game)
+map_all = true            # every place on the whole map with its own icon (false: only within blip_m)
+window_s = 1200           # prices move every 20 minutes (four hours on the game's clock)
+legal_page = "city"       # the page "Legal work" opens; the row shows only while legal_resource runs. "": never
+legal_resource = "online.city"
+
+[drugs]
+enabled = true
+carry = 40                # units a character carries at most, all goods together
+buy_hourly = 160          # units one account buys per hour, and per UTC day: this bounds what the trade can pay
+buy_daily = 480
+swing = 0.12              # a price moves at most this much up or down from one window to the next
+sat_depth = 60000         # a dealer who bought goods worth this (at base price) pays max_sat less
+max_sat = 0.5
+sat_half_s = 1200         # half of that is forgotten after this long, for everyone
+report_chance = 0.05      # a dealer's deal is seen and reported
+report_level = 2
+haggle_up = 0.08          # haggling with a dealer: this much more when it works
+haggle_win = 0.45
+haggle_walk = 0.20        # ... and he sends you away this often, for haggle_s
+haggle_s = 300            # one try per dealer in this time
+death_loss = 0.5          # share of every good lost when you die, and when the police arrest you
+arrest_loss = 0.75
+
+# People in the street (the server's shared pedestrians): one question per person, for everyone.
+[street]
+enabled = true
+reach_m = 4.0
+buyers = 0.35             # share of the people in the street who buy (the others get no prompt)
+hourly = 30               # deals per account and hour
+gap_s = 6                 # between two people
+refuse = 0.30
+price_min = 1.25          # what a person pays, times the base price
+price_max = 1.55
+haggle_up = 0.20
+haggle_win = 0.40
+haggle_walk = 0.30
+report_chance = 0.10
+report_level = 1
+offer_s = 20
+again_s = 600             # the same person is asked again after this long
+
+# A stash in your own home (only while you are inside it: online.homes' instance).
+[stash]
+enabled = true
+units = 120
+
+# The fence. A player who switches "Jewellery" to goods gets a jewellery robbery's cut as goods INSTEAD of cash
+# (never both: online.robberies decides when it pays) and sells them here. Dying or an arrest costs part.
+[fence]
+enabled = true
+rate_min = 0.95           # share of the goods' worth he pays, by place and window
+rate_max = 1.10
+
+# Stolen cars: only a car of the server's shared street (traffic or parked) that the player drives. Garage cars, dealer
+# cars and F8 cars are never street cars (msix.npcs.street_car), so they can never be sold.
+[cars]
+enabled = true
+list_s = 1800             # the list changes this often, the same for everyone
+models = 3                # models on the list
+classes = 3               # classes on the list ("Any sports"), at class_share of the class price
+class_share = 0.6
+cooldown_s = 240          # per account, between two cars
+hourly = 6
+daily = 30
+min_drive_m = 250         # the car was first driven at least this far from the yard ...
+min_drive_s = 20          # ... and this long ago
+hit_mps = 9.0             # a hard hit: the car loses this much speed at once, on top of braking
+hit_cost = 0.12           # each takes this much off the price
+min_condition = 0.4
+stop_mps = 2.0
+
+[cars.price]              # whole dollars, by the vehicle list's category
+compact = 900
+sedan = 1100
+van = 1200
+pickup = 1300
+coupe = 1600
+suv = 1700
+muscle = 2400
+sports = 3200
+super = 5000
+
+[[goods]]
+id = "palm"
+name = "Palm"
+price = 60
+[[goods]]
+id = "static"
+name = "Static"
+price = 140
+[[goods]]
+id = "coral"
+name = "Coral"
+price = 320
+
+# Places. NOT SEEN IN THE GAME: every point is the position of a shop, warehouse or garage in the game's own map data
+# (rage.tools vi-data interiors.json, build xboxsx-930, as online.robberies/places_table.lua); a building's point can be
+# up to 35 m from its door, so a place is a circle (radius, 35 m) and deals work anywhere in it. With the population site
+# "uw_<id>" (gameplay.toml) and a spot, a supplier, dealer or pawn broker stands there and the deal is at him: npc = {x, y,
+# z, heading}, or "script uw-spot <session> <place>" (server console) while a player stands where he should; it prints that line.
+# While it snows someone in warm clothes stands there if the model has none (winter_model = "<model>": who; false: nobody else).
+[[places]]
+id = "worn-out"
+kind = "supplier"
+name = "Worn Out Warehouse"
+x = -1622.39
+y = 441.4
+z = 4.5
+npc = {x = -1622.40, y = 438.80, z = 3.37, heading = 180.0}  # seen in the game
+model = "s_m_x_aa_junkyardstaffrural_00"
+
+[[places]]
+id = "lockup"
+kind = "supplier"
+name = "Beach Lockup"
+x = 1766.01
+y = 430.23
+z = 3.5
+npc = {x = 1766.00, y = 426.50, z = 3.29, heading = 180.0}  # seen in the game
+model = "s_m_x_aa_junkyardstaffrural_00"
+
+[[places]]
+id = "raceway"
+kind = "supplier"
+name = "Raceway Garage"
+x = -6786.2
+y = 2331.2
+z = 18.8
+npc = {x = -6788.20, y = 2329.20, z = 18.64, heading = 225.0}  # seen in the game
+model = "s_m_x_aa_junkyardstaffrural_00"
+
+[[places]]
+id = "liquor-33"
+kind = "dealer"
+name = "Liquor Store corner"
+x = -1297.76
+y = -400.77
+z = 3.5
+npc = {x = -1291.60, y = -405.50, z = 3.44, heading = 90.0}  # seen in the game
+pays = {palm = 1.25, static = 1.18, coral = 1.12}
+
+[[places]]
+id = "uncle-jack"
+kind = "dealer"
+name = "Uncle Jack's corner"
+x = -821.01
+y = -971.5
+z = 2.6
+npc = {x = -820.50, y = -976.00, z = 2.55, heading = 120.0}  # seen in the game
+pays = {palm = 1.20, static = 1.32, coral = 1.28}
+
+[[places]]
+id = "palmis"
+kind = "dealer"
+name = "Palmis Liquor corner"
+x = -1071.11
+y = 1271.57
+z = 5.1
+npc = {x = -1067.50, y = 1273.00, z = 4.88, heading = 69.0}  # seen in the game
+pays = {palm = 1.28, static = 1.15, coral = 1.18}
+
+[[places]]
+id = "one-stop"
+kind = "dealer"
+name = "One Stop corner"
+x = 1775.57
+y = 1396.19
+z = 4.1
+npc = {x = 1770.50, y = 1396.90, z = 3.94, heading = 0.0}  # seen in the game
+pays = {palm = 1.15, static = 1.22, coral = 1.26}
+
+[[places]]
+id = "zaks"
+kind = "dealer"
+name = "Zak's Liquor corner"
+x = -760.02
+y = 1785.4
+z = 3.49
+npc = {x = -757.00, y = 1782.40, z = 4.57, heading = 155.0}  # seen in the game
+pays = {palm = 1.32, static = 1.25, coral = 1.15}
+
+[[places]]
+id = "discount"
+kind = "dealer"
+name = "Discount Liquors corner"
+x = -1984.31
+y = -2158.29
+z = 5.1
+npc = {x = -1982.30, y = -2155.80, z = 5.00, heading = 45.0}  # seen in the game
+pays = {palm = 1.22, static = 1.38, coral = 1.34}
+
+[[places]]
+id = "alpha-gas"
+kind = "dealer"
+name = "Alpha Gas"
+x = -5281.33
+y = 3579.35
+z = 65.3
+npc = {x = -5279.80, y = 3576.30, z = 65.00, heading = 180.0}  # seen in the game
+pays = {palm = 1.45, static = 1.40, coral = 1.30}
+
+[[places]]
+id = "three-sheets"
+kind = "dealer"
+name = "Three Sheets, the Keys"
+x = -2479.59
+y = -5967.65
+z = 4.4
+npc = {x = -2482.10, y = -5966.20, z = 4.29, heading = 285.0}  # seen in the game
+pays = {palm = 1.40, static = 1.50, coral = 1.55}
+
+[[places]]
+id = "vc-pawn"
+kind = "fence"
+name = "Vice City Pawn"
+x = -673.68
+y = 1166.43
+z = 4.39
+npc = {x = -670.00, y = 1165.00, z = 3.21, heading = 112.0}  # seen in the game
+
+[[places]]
+id = "dorado"
+kind = "fence"
+name = "Dorado Pawn Shop"
+x = -1194.62
+y = 706.58
+z = 4.4
+npc = {x = -1194.60, y = 710.50, z = 4.39, heading = 0.0}  # seen in the game
+
+[[places]]
+id = "pawn-city"
+kind = "fence"
+name = "Pawn City"
+x = -1451.98
+y = -599.19
+z = 3.4
+npc = {x = -1452.50, y = -602.40, z = 3.21, heading = 200.0}  # seen in the game
+
+[[places]]
+id = "ernesto"
+kind = "fence"
+name = "Ernesto's Pawn Shop"
+x = -1661.81
+y = -2082.88
+z = 5.2
+npc = {x = -1663.30, y = -2084.30, z = 5.10, heading = 215.0}  # seen in the game
+
+[[places]]
+id = "buddy"
+kind = "yard"
+name = "Buddy's Auto Scrap"
+x = -2502.01
+y = 606.79
+z = 4.04
+radius = 45
+
+[[places]]
+id = "victor"
+kind = "yard"
+name = "Victor's Autocare"
+x = -1051.08
+y = 1201.31
+z = 5.3
+
+[[places]]
+id = "fupo"
+kind = "yard"
+name = "FUPO Auto Parts"
+x = -1374.3
+y = -1230.77
+z = 3.7
+
+[[places]]
+id = "wyman"
+kind = "yard"
+name = "Wyman's Auto Salvage"
+x = -5982.31
+y = -177.12
+z = 3.62
+radius = 45

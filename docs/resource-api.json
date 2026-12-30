@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "scope": "SixM server resource API: UI methods, UI events and storage for Lua resources (docs/RESOURCE_API.md)",
+  "availability": "gameplay-enabled SixM dedicated server (SIXM_WITH_GAMEPLAY), Windows and Linux; MSix scripting >= 0.2.2",
+  "names": {
+    "format": "2-8 dot-separated segments of [a-z0-9_-], at most 64 bytes",
+    "own": "a resource may use every name below its resource id: '<resource id>.<anything>'",
+    "granted": "gameplay.toml [resource_api.namespaces] \"<resource id>\" = [exact names or \"prefix.*\"]",
+    "reserved_prefixes": ["characters.", "wallet.", "hud.", "bank.", "inventory.", "jobs.", "gameplay.", "world.", "player.", "vehicles.", "session.", "resource.", "ui.", "msix.", "sixm.", "server."],
+    "applies_to": "method names and event names alike; reserved names can never be used, even if granted"
+  },
+  "configuration": {
+    "file": "gameplay.toml",
+    "grants": "[grants] \"<resource id>\" = [\"ui.methods\", \"ui.events\", \"store\"] (effective only if the resource also requests them in resource.toml)",
+    "resource_api": {
+      "events_per_second": "number > 0, <= 1000; default 20; per resource and player",
+      "event_burst": "number 1-10000; default 40",
+      "store_max_keys": "integer 1-10000000; default 100000; live keys per resource",
+      "namespaces": "table: resource id -> list of exact names or \"prefix.*\"",
+      "ui": "table: resource id -> list of UI resource ids (page folder names) the resource may address"
+    },
+    "invalid_section": "the server refuses to start and names the entry"
+  },
+  "functions": {
+    "msix.json.array": {
+      "permission": "none (built into the Lua runtime, MSix scripting 0.2.2)",
+      "arguments": [{"type": "table", "optional": true, "meaning": "a table to mark as a list; a new empty one when omitted"}],
+      "returns": "the table, marked: an empty marked table is sent as [] in replies, events and stored values",
+      "errors": ["the table already has another metatable", "when passed on: a marked table holding anything but the sequence 1..n"],
+      "notes": "lists received from the server, the store or events are already marked; getmetatable(list) == \"msix.array\". Servers built with MSix scripting 0.2.0 do not have it: use local array = msix.json and msix.json.array or function(t) return t or {} end"
+    },
+    "msix.ui.register_method": {
+      "permission": "ui.methods",
+      "arguments": [{"type": "table", "required": {"method": "name (see names)"}, "one_of": {"command": "a command this resource registered with msix.commands.register; the command reads the call with msix.ui.call() (every scripting version)", "export": "export name defined with msix.exports.define (MSix scripting 0.2.1 or later)"}}],
+      "returns": "true",
+      "errors": ["invalid method name", "reserved for the server's own methods", "outside this resource's names", "already served by <resource> (AlreadyExists)", "'<command>' is not a command of <resource>", "export handlers need MSix scripting 0.2.1 or later (on 0.2.0)", "requires permission 'ui.methods'"],
+      "notes": "registering again from the same resource replaces the handler; a stopped resource's methods answer 'unavailable' until it registers again; the command route needs commands.register as well"
+    },
+    "msix.ui.call": {
+      "permission": "ui.methods",
+      "arguments": [],
+      "returns": "{method, params, session, account_id, character_id?, name, display_name, ui?}: the page call the running command serves",
+      "errors": ["msix.ui.call() works only while a command registered with msix.ui.register_method serves a page"],
+      "notes": "SixM 0.2.38; the command's first argument is the caller's session"
+    },
+    "msix.ui.unregister_method": {
+      "permission": "ui.methods",
+      "arguments": [{"type": "string", "meaning": "method name"}],
+      "returns": "true if this resource had registered it, else false"
+    },
+    "msix.ui.error": {
+      "permission": "none",
+      "arguments": [{"type": "string", "meaning": "code, [a-z0-9_]{1,64}"}, {"type": "string", "optional": true, "meaning": "message, cut to 200 bytes"}],
+      "returns": "a value for a handler to return; the page's call fails with {ok=false, code, message}"
+    },
+    "msix.ui.emit": {
+      "permission": "ui.events",
+      "arguments": [{
+        "type": "table",
+        "required": {"name": "event name (see names)"},
+        "one_of": {"to": "session id (string or integer) | list of up to 1000 session ids | \"all\"", "character_id": "string: that character's player if playing"},
+        "optional": {"data": "table, nested at most 32 levels (default {}); bytes that are not UTF-8 are sent as U+FFFD", "ui": "UI resource id: own resource id or granted in [resource_api.ui]; stamped as \"resource\""}
+      }],
+      "returns": "integer: players the event was delivered to",
+      "delivered_message": {"t": "event", "name": "<name>", "data": "<data>", "script": false, "resource": "<ui, only when given>"},
+      "errors": {
+        "permission": "reserved name, name outside this resource's names, UI not granted, or no 'ui.events'",
+        "invalid": "both or neither of to and character_id; data not a table",
+        "not_online:": "a single target (one session or character_id) is not playing",
+        "too_large:": "the event exceeds 4096 bytes of JSON",
+        "rate_limited:": "a single target is over this resource's event budget for that player"
+      },
+      "notes": "lists and \"all\" skip players who are offline or over budget and count only deliveries"
+    },
+    "msix.store.get": {
+      "permission": "store",
+      "arguments": [{"type": "string", "meaning": "key, 1-128 bytes, no control characters"}],
+      "returns": "the stored value, or nil if absent or expired"
+    },
+    "msix.store.set": {
+      "permission": "store",
+      "arguments": [
+        {"type": "string", "meaning": "key"},
+        {"type": "string | number | boolean | table", "meaning": "value, at most 64 KiB as JSON, strings in valid UTF-8, at most 32 levels deep; nil is refused"},
+        {"type": "table", "optional": true, "fields": {"ttl_s": "integer 1-315360000", "if_absent": "boolean"}}
+      ],
+      "returns": "true, or false when if_absent and a live key exists",
+      "errors": {"too_large:": "value over 64 KiB", "store_full:": "a new key beyond store_max_keys"},
+      "atomic": true
+    },
+    "msix.store.set_many": {
+      "permission": "store",
+      "arguments": [
+        {"type": "table", "meaning": "1-100 entries {[key] = value}"},
+        {"type": "table", "optional": true, "fields": {"ttl_s": "integer 1-315360000, applies to every key"}}
+      ],
+      "returns": "integer: keys written",
+      "errors": {"invalid": "a key or value is invalid (nothing written)", "too_large:": "a value over 64 KiB (nothing written)", "store_full:": "the new keys would pass store_max_keys (nothing written)"},
+      "atomic": "one transaction, all or none"
+    },
+    "msix.store.delete": {
+      "permission": "store",
+      "arguments": [{"type": "string", "meaning": "key"}],
+      "returns": "true if a live key was deleted"
+    },
+    "msix.store.delete_many": {
+      "permission": "store",
+      "arguments": [{"type": "array", "meaning": "up to 100 keys"}],
+      "returns": "integer: live keys deleted",
+      "atomic": "one transaction"
+    },
+    "msix.store.incr": {
+      "permission": "store",
+      "arguments": [
+        {"type": "string", "meaning": "key"},
+        {"type": "integer", "optional": true, "default": 1, "meaning": "amount to add (may be negative)"},
+        {"type": "table", "optional": true, "fields": {"ttl_s": "integer; applies only when the key is created (fixed window)"}}
+      ],
+      "returns": "integer: the new value (an absent or expired key counts as 0)",
+      "errors": {"invalid": "the key holds something other than a whole number, or the result would overflow", "store_full:": "a new key beyond store_max_keys"},
+      "atomic": true
+    },
+    "msix.store.keys": {
+      "permission": "store",
+      "arguments": [{"type": "table", "optional": true, "fields": {"prefix": "string <= 128 bytes (default \"\")", "cursor": "the previous next_cursor", "limit": "integer 1-1000 (default 100)"}}],
+      "returns": {"keys": "array of live keys starting with prefix, in byte order", "next_cursor": "string, or nil when there are no more"}
+    }
+  },
+  "ui_method_handler": {
+    "definition": "msix.exports.define(<export>, function(call) ... end) plus msix.ui.register_method",
+    "call": {
+      "method": "string: the method called",
+      "params": "table: the page's params (or first table in args); validate everything",
+      "session": "string: the caller's session id (server-provided)",
+      "account_id": "string (server-provided)",
+      "character_id": "string or nil when no character is active (server-provided)",
+      "name": "string: the character's name, or the account display name without a character",
+      "display_name": "string: the account display name",
+      "ui": "string or nil: the calling page's UI id as the client reported it; advisory, never use for authorisation"
+    },
+    "page_receives": {
+      "value or table": {"ok": true, "result": "<value>", "note": "an empty unmarked Lua table arrives as {}; build lists with msix.json.array() so an empty list arrives as []"},
+      "msix.ui.error(code, message)": {"ok": false, "code": "<code>"},
+      "Lua error, script time limit, or result nested over 32 levels": {"ok": false, "code": "handler_failed", "note": "details only in the server log (event resource_ui_failed)"},
+      "reply over 4096 bytes": {"ok": false, "code": "too_large"},
+      "resource stopped or export missing": {"ok": false, "code": "unavailable"},
+      "no built-in method and no resource serves the name": {"ok": false, "code": "unknown_method"}
+    },
+    "limits": "default script limits per call: 100 ms wall-clock (database time included) and 5,000,000 instructions; player messages limited by [limits] commands_per_second"
+  },
+  "performance": {
+    "durability": "SQLite synchronous=FULL: every acknowledged write survives a crash",
+    "measured": {"single write (one durable commit)": "about 0.9 ms on an idle desktop SSD; 11-19 ms with the disk under load; 2.5 ms to over 5 ms in WSL2", "set_many of 50 (one commit)": "about 1 ms idle; 7-15 ms under load", "source": "tests/resource_api_tests.cpp"},
+    "guidance": "at most about 5 separate writes per script call (100 ms, database time included); batch with set_many / delete_many or one table value; never write every tick"
+  }
+}

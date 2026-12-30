@@ -1,0 +1,54 @@
+/* Texts: the look of SixM Online's small menu (menu.css of the Street and City pages): top left, as high as its content. */
+/* Bahnschrift with its capitals in the middle of the line: its own metrics put them a tenth of the letter too high in every row
+   and button. A line stays 1.2 high; without the
+   font the next name is used. tests/page-centring.cjs measures it. */
+@font-face { font-family: "SixM Text"; src: local("Bahnschrift"); font-weight: 300 700; font-stretch: 87.5% 100%;
+  ascent-override: 96%; descent-override: 24%; line-gap-override: 0%; }
+:root {
+  --ink: #0d0d0f;
+  --panel: rgba(13, 13, 15, 0.9);
+  --row: rgba(38, 38, 43, 0.9);
+  --row-on: #34343b;
+  --line: #34343b;
+  --text: #f4f4f5;
+  --text-2: #b4b4bd;
+  --pink: #ff3d8b;
+  --sun: #ffb444;
+}
+* { box-sizing: border-box; line-height: round(1.2em, 1px); }  /* whole pixels: every row equally high */
+html { font-size: round(clamp(13px, 1.85vh, 48px), 1px); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--text);
+  font-family: "SixM Text", Bahnschrift, "DIN Alternate", "Arial Narrow", Arial, sans-serif; line-height: 1.2; user-select: none; }
+button { font: inherit; color: inherit; border: 0; text-align: left; cursor: pointer; }
+#app { position: fixed; left: 1.6rem; top: 1.6rem; width: 24rem; max-width: calc(100vw - 3.2rem); max-height: 62vh; display: flex;
+  flex-direction: column; background: var(--panel); outline: none; }
+header { display: flex; align-items: center; min-height: 2.6rem; padding: 0.35rem 0.8rem; background: var(--pink); color: var(--ink); font-size: 1.4rem; font-weight: 700; }
+header b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header button { height: 1.8rem; padding: 0 0.7rem; background: var(--ink); color: var(--text); font-size: 1rem; font-weight: 700; }
+header button:hover { background: var(--row-on); }
+.body { overflow-y: auto; }
+.body::-webkit-scrollbar { width: 0.5rem; }
+.body::-webkit-scrollbar-thumb { background: var(--line); }
+.thread { display: block; width: 100%; padding: 0.35rem 0.8rem 0.35rem 0.5rem; margin-top: 0.15rem; background: var(--row); border-left: 0.3rem solid transparent; }
+.thread:hover { background: var(--row-on); }
+.thread.sel { background: var(--text); color: var(--ink); }
+.thread.sel p, .thread.sel time { color: #4a4a52; }
+.thread.new { border-left-color: var(--pink); }
+.thread.waiting { border-left-color: var(--sun); }
+.thread div { display: flex; align-items: baseline; gap: 0.8rem; font-size: 1.1rem; font-weight: 700; }
+.thread div span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread time, .text time { color: var(--text-2); font-size: 0.95rem; font-weight: 400; }
+.thread p { margin: 0.2rem 0 0; color: var(--text-2); font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text { padding: 0.5rem 0.8rem 0; }
+.text:last-child { padding-bottom: 0.6rem; }
+.text p { margin: 0 0 0.2rem; padding: 0.45rem 0.7rem; background: var(--row); font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.text .mine { margin: 0.3rem 0 0 4rem; background: var(--pink); color: var(--ink); font-weight: 700; }
+.keys { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+.keys button { flex: 1 1 auto; min-height: 1.9rem; padding: 0.25rem 0.7rem; background: var(--row); border-bottom: 0.2rem solid var(--sun);
+  font-size: 0.95rem; font-weight: 700; text-align: center; }
+.keys button.go { border-bottom-color: var(--line); }
+.keys button.sel, .keys button:hover { background: var(--text); color: var(--ink); }
+.keys button:disabled { opacity: 0.5; }
+.late { margin-left: 0.8rem; color: var(--text-2); font-size: 0.95rem; }
+.empty { padding: 0.7rem 0.8rem; color: var(--text-2); font-size: 1rem; }
+.bad { padding: 0.5rem 0.8rem; background: #5c1626; font-size: 1.05rem; font-weight: 700; }

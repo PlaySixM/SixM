@@ -1,0 +1,34 @@
+{
+ "name": "a second floor wider than the first, without stairs", "w": 10, "h": 10, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 2, 2, 5, 2 ],
+     [ 2, 5, 5, 5 ],
+     [ 2, 2, 2, 5 ],
+     [ 5, 2, 5, 5 ] ], "openings": [
+     { "x": 2, "y": 2, "d": "h", "k": "door.front", "flip": 0 } ], "closets": [], "porch": [], "stairs": [], "rooms": [] },
+   { "walls": [
+     [ 2, 2, 7, 2 ],
+     [ 2, 5, 7, 5 ],
+     [ 2, 2, 2, 5 ],
+     [ 7, 2, 7, 5 ] ], "openings": [], "closets": [], "porch": [], "stairs": [], "rooms": [] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[2,2,2,5],[2,2,5,2],[2,5,5,5],[5,2,5,5]],\"openings\":[{\"x\":2,\"y\":2,\"d\":\"h\",\"k\":\"door.front\",\"flip\":0}],\"closets\":[],\"porch\":[],\"stairs\":[],\"rooms\":[]},{\"walls\":[[2,2,2,5],[2,2,7,2],[2,5,7,5],[7,2,7,5]],\"openings\":[],\"closets\":[],\"porch\":[],\"stairs\":[],\"rooms\":[]}],\"outside_items\":[]}", "pieces": 301, "rooms": [
+  [
+   { "x": 2, "y": 2, "cells": 9 } ],
+  [
+   { "x": 2, "y": 2, "cells": 15 } ] ], "issues": [
+  { "code": "no_stairs", "level": 1, "x": 2, "y": 2 },
+  { "code": "room_no_door", "level": 1, "x": 2, "y": 2 },
+  { "code": "no_support", "level": 1, "x": 5, "y": 2 },
+  { "code": "no_support", "level": 1, "x": 5, "y": 2 },
+  { "code": "no_support", "level": 1, "x": 6, "y": 2 },
+  { "code": "no_support", "level": 1, "x": 6, "y": 2 },
+  { "code": "no_support", "level": 1, "x": 7, "y": 2 },
+  { "code": "no_support", "level": 1, "x": 5, "y": 3 },
+  { "code": "no_support", "level": 1, "x": 6, "y": 3 },
+  { "code": "no_support", "level": 1, "x": 7, "y": 3 },
+  { "code": "no_support", "level": 1, "x": 5, "y": 4 },
+  { "code": "no_support", "level": 1, "x": 6, "y": 4 },
+  { "code": "no_support", "level": 1, "x": 7, "y": 4 },
+  { "code": "no_support", "level": 1, "x": 5, "y": 5 },
+  { "code": "no_support", "level": 1, "x": 6, "y": 5 } ]
+}

@@ -1,0 +1,25 @@
+{
+ "name": "walls backwards, doubled, in pieces; things off the walls; doubles", "w": 8, "h": 8, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 4, 0, 0, 0 ],
+     [ 0, 0, 2, 0 ],
+     [ 4, 4, 4, 0 ],
+     [ 0, 4, 4, 4 ],
+     [ 0, 2, 0, 0 ],
+     [ 0, 2, 0, 4 ],
+     [ 2, 4, 1, 4 ],
+     [ 6, 6, 7, 6 ] ], "openings": [
+     { "x": 1, "y": 0, "d": "h", "k": "door.front", "flip": 1 },
+     { "x": 1, "y": 0, "d": "h", "k": "door.double", "flip": 1 },
+     { "x": 3, "y": 3, "d": "h", "k": "door.single", "flip": 0 },
+     { "x": 0, "y": 1, "d": "v", "k": "window.tall", "flip": 1 } ], "closets": [
+     { "x": 1, "y": 0, "d": "h", "side": 1 },
+     { "x": 4, "y": 2, "d": "v", "side": 1 },
+     { "x": 4, "y": 2, "d": "v", "side": 0 } ], "porch": [], "stairs": [], "rooms": [
+     { "x": 9, "y": 9, "walls": "sage", "floor": "oak" },
+     { "x": 3, "y": 3, "walls": "metro", "floor": "checker" },
+     { "x": 0, "y": 0, "walls": "sage", "floor": "oak" } ] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[0,0,0,4],[0,0,4,0],[0,4,4,4],[4,0,4,4],[6,6,7,6]],\"openings\":[{\"x\":0,\"y\":1,\"d\":\"v\",\"k\":\"window.tall\",\"flip\":0},{\"x\":1,\"y\":0,\"d\":\"h\",\"k\":\"door.double\",\"flip\":0}],\"closets\":[{\"x\":4,\"y\":2,\"d\":\"v\",\"side\":0}],\"porch\":[],\"stairs\":[],\"rooms\":[{\"x\":0,\"y\":0,\"walls\":\"metro\",\"floor\":\"checker\"}]}],\"outside_items\":[]}", "pieces": 214, "rooms": [
+  [
+   { "x": 0, "y": 0, "cells": 16 } ] ], "issues": []
+}

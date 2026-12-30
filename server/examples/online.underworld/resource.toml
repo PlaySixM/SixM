@@ -1,0 +1,21 @@
+[resource]
+id = "online.underworld"
+name = "SixM Online street business"
+version = "1.1.1"
+description = "Illegal money: buy goods from a supplier and sell them to dealers or people in the street (prices differ by dealer, move with the hour and fall when a dealer has bought a lot), a fence for a jewellery robbery's goods, and a buyer of stolen street cars. The server decides every price, deal and payment."
+scripts = ["main.lua"]
+config = "config.toml"
+# economy.admin takes the supplier's price and pays the deals (one request key per deal); on an official realm
+# online.progression refuses it unless its currency_resources lists online.underworld. sixm.npcs: the dealers, the
+# people in the street and the shared street cars (msix.npcs.near, street_car, take_car); sixm.wanted: a reported deal;
+# sixm.interact: press E at the people (without it: a notice with /deal, and the page).
+permissions = ["economy.read", "economy.admin", "sessions.read", "instances.read", "world.read", "vehicles.read", "vitals.read", "store", "sixm.ui.send", "sixm.npcs", "sixm.wanted", "sixm.interact", "ui.methods", "ui.events", "commands.register", "timers"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"
+"online.activities" = "^1.4"   # activity_of: no deals from inside a race or a mission
+"online.robberies" = "^0.3"    # goods_open, goods: a jewellery cut taken as goods (its config may stay enabled = false)
+
+# The page: a small list for planning, and the panel of one deal. Its key is the one the player's game gives it.
+[client]
+ui = ["ui/underworld"]

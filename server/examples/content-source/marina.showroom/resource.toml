@@ -1,0 +1,8 @@
+[resource]
+id = "marina.showroom"
+
+[stream.models]
+coupe = "coupe.obj"
+
+[stream.textures]
+badge = "badge.png"

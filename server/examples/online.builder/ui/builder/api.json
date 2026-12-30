@@ -1,0 +1,257 @@
+{
+  "methods": {
+    "online.builder.session": {
+      "permission": "app.call:online.builder.session"
+    },
+    "online.builder.buy": {
+      "permission": "app.call:online.builder.buy"
+    },
+    "online.builder.sell": {
+      "permission": "app.call:online.builder.sell"
+    },
+    "online.builder.build": {
+      "permission": "app.call:online.builder.build"
+    },
+    "online.builder.done": {
+      "permission": "app.call:online.builder.done"
+    },
+    "online.builder.near": {
+      "permission": "app.call:online.builder.near"
+    },
+    "online.builder.lock": {
+      "permission": "app.call:online.builder.lock",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      }
+    },
+    "online.builder.friend": {
+      "permission": "app.call:online.builder.friend",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "online.builder.doc": {
+      "permission": "app.call:online.builder.doc",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "part": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "part"
+        ]
+      }
+    },
+    "online.builder.part": {
+      "permission": "app.call:online.builder.part",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "part": {
+            "type": "integer"
+          },
+          "parts": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "part",
+          "parts",
+          "text"
+        ]
+      }
+    },
+    "online.builder.save": {
+      "permission": "app.call:online.builder.save",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "floor": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "floor"
+        ]
+      }
+    },
+    "online.builder.plan_save": {
+      "permission": "app.call:online.builder.plan_save",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "id"
+        ]
+      }
+    },
+    "online.builder.plan_load": {
+      "permission": "app.call:online.builder.plan_load",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "type": "integer"
+          },
+          "part": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slot",
+          "part"
+        ]
+      }
+    },
+    "online.builder.plan_delete": {
+      "permission": "app.call:online.builder.plan_delete",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slot": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slot"
+        ]
+      }
+    },
+    "online.builder.export": {
+      "permission": "app.call:online.builder.export",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "online.builder.import": {
+      "permission": "app.call:online.builder.import",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "part": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "part"
+        ]
+      }
+    },
+    "online.builder.pointer": {
+      "permission": "app.call:online.builder.pointer",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "over": {
+            "type": "boolean"
+          },
+          "look": {
+            "type": "object"
+          },
+          "move": {
+            "type": "string"
+          },
+          "fast": {
+            "type": "boolean"
+          },
+          "wheel": {
+            "type": "number"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer"
+          },
+          "view": {
+            "type": "string"
+          },
+          "roof": {
+            "type": "boolean"
+          },
+          "docrev": {
+            "type": "integer"
+          },
+          "doc": {
+            "type": "string"
+          },
+          "ghost": {
+            "type": "object"
+          },
+          "lit": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "online.builder.close": {
+      "permission": "app.call:online.builder.close"
+    }
+  }
+}

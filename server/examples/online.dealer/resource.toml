@@ -1,0 +1,14 @@
+[resource]
+id = "online.dealer"
+name = "SixM Online military vehicles dealer"
+version = "1.0.1"
+description = "The phone's SixM app dealer site: buy a military vehicle in a colour, delivered beside you now or waiting at one of your homes' garages. Paid from cash, then the bank; the car joins your online.garage garage. Off until config enabled = true."
+scripts = ["main.lua"]
+config = "config.toml"
+# economy.admin: the price is taken from the buyer's cash then bank (msix.economy.take) and paid back when the car cannot
+# be granted. On an official realm online.progression refuses any resource holding it unless its currency_resources
+# lists it. vehicles.read: the server's vehicle list (a configured model the server does not know is skipped).
+permissions = ["economy.read", "economy.admin", "vehicles.read", "sessions.read", "store", "sixm.ui.send", "ui.methods", "ui.events", "commands.register", "timers"]
+
+[dependencies]
+"online.garage" = "^2.1"

@@ -1,0 +1,9 @@
+{
+  "about": "Every service, name and folder that belongs to one SixM distribution, in one place. Empty means off: this build signs nobody in, asks no server list, looks for no updates and shows no address. Fill in your own, never the addresses of the official SixM. Read by CMake (cmake/service.cmake); the fields are explained in BUILDING.md.",
+  "product": "SixM community build",
+  "folder": "SixM-community",
+  "accounts": "",
+  "website": "",
+  "discord_app": "",
+  "phone_market": ""
+}

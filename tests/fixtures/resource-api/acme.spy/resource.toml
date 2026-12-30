@@ -1,0 +1,7 @@
+[resource]
+id = "acme.spy"
+name = "Another resource (test only)"
+version = "1.0.0"
+description = "tests/resource-api.ps1: what a second resource can and cannot reach."
+scripts = ["main.lua"]
+permissions = ["store", "commands.register", "ui.methods", "ui.events"]

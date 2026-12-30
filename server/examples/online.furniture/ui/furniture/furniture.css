@@ -1,0 +1,36 @@
+/* The furniture editor's own rules; colours, sizes and the menu itself are menu.css (one look with City, Homes and Street).
+   The page's root is the game: transparent, and every press outside the menu goes to the room. */
+button, input { font: inherit; color: inherit; border: 0; }
+svg { display: block; width: 1rem; height: 1rem; flex: none; }
+[hidden] { display: none !important; }
+.fx { position: fixed; inset: 0; outline: none; cursor: default; }
+.fx.hover-piece { cursor: grab; }
+.fx.dragging, .fx.dragging * { cursor: grabbing; }
+.fx.placing { cursor: crosshair; }
+.fx.looking, .fx.looking * { cursor: none; }
+
+.act { min-height: 1.9rem; background: var(--line); color: var(--text); }
+.act:hover, .act:focus-visible { background: var(--text); color: var(--ink); outline: 0; }
+.act.go { background: var(--pink); color: var(--ink); }
+.act[disabled] { background: var(--line); color: var(--text); opacity: 0.4; cursor: default; }
+.sq { display: inline-grid; place-items: center; width: 2.2rem; padding: 0; }
+.bar4 { padding: 0.4rem 0.8rem; margin: 0; background: var(--ink); }
+.bar4 .act { flex: 1; }
+.st { display: flex; align-items: center; gap: 0.4rem; color: var(--good); }
+.st.busy, .st.wait { color: var(--sun); }
+.st.bad { color: var(--bad); }
+.name { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.2rem 0.8rem; padding: 0.5rem 0.8rem; font-size: 1.1rem; }
+.name .st { font-size: 0.95rem; font-weight: 700; }
+.turn { display: flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.8rem; margin-top: 0.15rem; background: var(--row); font-size: 1rem; font-weight: 700; }
+.turn span { flex: 1; text-align: center; }
+.search { display: flex; align-items: center; gap: 0.6rem; height: 2.2rem; padding: 0 0.8rem; background: var(--row); }
+.search input { flex: 1; min-width: 0; background: none; outline: none; font-size: 1rem; user-select: text; }
+.search input::placeholder { color: var(--text-2); }
+.clr { background: none; padding: 0.3rem; cursor: pointer; }
+.card { display: flex; align-items: center; gap: 0.5rem; height: 2.2rem; padding: 0 0.8rem; font-size: 1.05rem; }
+.card img { width: 1.8rem; height: 1.8rem; }
+.card b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card em, .card i { font-style: normal; font-weight: 700; white-space: nowrap; }
+.card .act { background: var(--ink); color: var(--text); }
+.wait { border-left-color: var(--sun); }
+.box p { margin-bottom: 0.4rem; }

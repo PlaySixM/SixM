@@ -1,0 +1,13 @@
+[resource]
+id = "online.garage"
+name = "SixM Online personal vehicle"
+version = "2.1.0"
+description = "One personal vehicle per character: register the car you drive, have it delivered when you join or on request, a map blip, free replacement when destroyed."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["vehicles.read", "vehicles.manage", "vehicles.admin", "world.read", "instances.read", "sessions.read",
+               "sixm.ui.send", "commands.register", "ui.methods", "timers"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"
+"online.homes" = "^1.5"

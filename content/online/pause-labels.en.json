@@ -1,0 +1,15 @@
+{
+  "SIXM_PM_ONLINE": "Online",
+  "SIXM_PM_SESSION": "Current Session",
+  "SIXM_PM_SERVER": "Server",
+  "SIXM_PM_PLAYERS": "Players online",
+  "SIXM_PM_CAPACITY": "Server capacity",
+  "SIXM_PM_TYPE": "Session type",
+  "SIXM_PM_PUBLIC": "Public",
+  "SIXM_PM_SOLO": "Solo",
+  "SIXM_PM_INVITE": "Invite only",
+  "SIXM_PM_ROOM_COUNT": "Players in this session",
+  "SIXM_PM_OFFLINE": "Offline",
+  "SIXM_PM_WAIT": "Getting session details…",
+  "SIXM_PM_UNAVAILABLE": "Session details unavailable"
+}

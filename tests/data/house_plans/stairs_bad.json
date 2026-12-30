@@ -1,0 +1,44 @@
+{
+ "name": "stairs through a wall, against the wall above, on top of each other, doors in their way", "w": 12, "h": 10, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 0, 0, 8, 0 ],
+     [ 0, 6, 8, 6 ],
+     [ 0, 0, 0, 6 ],
+     [ 8, 0, 8, 6 ],
+     [ 4, 0, 4, 6 ] ], "openings": [
+     { "x": 1, "y": 0, "d": "h", "k": "door.front", "flip": 0 },
+     { "x": 4, "y": 1, "d": "v", "k": "door.single", "flip": 0 },
+     { "x": 2, "y": 6, "d": "h", "k": "door.sliding", "flip": 0 } ], "closets": [
+     { "x": 1, "y": 6, "d": "h", "side": 0 } ], "porch": [], "stairs": [
+     { "x": 3, "y": 1, "dir": 0, "len": 2 },
+     { "x": 1, "y": 5, "dir": 0, "len": 3 },
+     { "x": 3, "y": 5, "dir": 3, "len": 2 } ], "rooms": [] },
+   { "walls": [
+     [ 0, 0, 8, 0 ],
+     [ 0, 6, 8, 6 ],
+     [ 0, 0, 0, 6 ],
+     [ 8, 0, 8, 6 ],
+     [ 4, 0, 4, 6 ] ], "openings": [
+     { "x": 4, "y": 4, "d": "v", "k": "door.single", "flip": 0 },
+     { "x": 0, "y": 2, "d": "v", "k": "door.french", "flip": 0 } ], "closets": [], "porch": [], "stairs": [], "rooms": [] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[0,0,0,6],[0,0,8,0],[0,6,8,6],[4,0,4,6],[8,0,8,6]],\"openings\":[{\"x\":1,\"y\":0,\"d\":\"h\",\"k\":\"door.front\",\"flip\":0},{\"x\":2,\"y\":6,\"d\":\"h\",\"k\":\"door.sliding\",\"flip\":0},{\"x\":4,\"y\":1,\"d\":\"v\",\"k\":\"door.single\",\"flip\":0}],\"closets\":[{\"x\":1,\"y\":6,\"d\":\"h\",\"side\":0}],\"porch\":[],\"stairs\":[{\"x\":1,\"y\":5,\"dir\":0,\"len\":3},{\"x\":3,\"y\":1,\"dir\":0,\"len\":2},{\"x\":3,\"y\":5,\"dir\":3,\"len\":2}],\"rooms\":[]},{\"walls\":[[0,0,0,6],[0,0,8,0],[0,6,8,6],[4,0,4,6],[8,0,8,6]],\"openings\":[{\"x\":0,\"y\":2,\"d\":\"v\",\"k\":\"door.french\",\"flip\":0},{\"x\":4,\"y\":4,\"d\":\"v\",\"k\":\"door.single\",\"flip\":0}],\"closets\":[],\"porch\":[],\"stairs\":[],\"rooms\":[]}],\"outside_items\":[]}", "pieces": 873, "rooms": [
+  [
+   { "x": 0, "y": 0, "cells": 24 },
+   { "x": 4, "y": 0, "cells": 24 } ],
+  [
+   { "x": 0, "y": 0, "cells": 24 },
+   { "x": 4, "y": 0, "cells": 24 } ] ], "issues": [
+  {
+   "code": "too_many_pieces", "level": 0, "x": 0, "y": 0 },
+  {
+   "code": "stairs_no_floor", "level": 0, "x": 3, "y": 1 },
+  { "code": "stairs_wall", "level": 0, "x": 3, "y": 1 },
+  { "code": "door_stairs", "level": 0, "x": 4, "y": 1 },
+  {
+   "code": "stairs_no_floor", "level": 0, "x": 1, "y": 5 },
+  { "code": "stairs_overlap", "level": 0, "x": 3, "y": 5 },
+  { "code": "door_stairs", "level": 0, "x": 1, "y": 6 },
+  { "code": "door_stairs", "level": 0, "x": 2, "y": 6 },
+  { "code": "door_drop", "level": 1, "x": 0, "y": 2 },
+  { "code": "door_stairs", "level": 1, "x": 4, "y": 4 } ]
+}

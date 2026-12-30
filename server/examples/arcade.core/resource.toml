@@ -1,0 +1,11 @@
+[resource]
+id = "arcade.core"
+name = "SixM Arcade"
+version = "1.0.0"
+description = "A minigame server: quick play, votes, private matches, parties, a Tour of five games, and thirty short games on arenas. The server needs [arena] enabled = true."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sixm.arena", "sixm.ui.send", "ui.methods", "ui.events", "commands.register", "sessions.read", "store", "timers"]
+
+[client]
+ui = ["ui/arcade"]

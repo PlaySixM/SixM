@@ -1,0 +1,33 @@
+{
+  "methods": {
+    "online.city.start": {"permission": "app.call:online.city.start"},
+    "online.city.view": {
+      "permission": "app.call:online.city.view",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tab"],
+        "properties": {
+          "tab": {"type": "string", "minLength": 1, "maxLength": 16},
+          "sub": {"type": "string", "maxLength": 96},
+          "page": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "online.city.act": {
+      "permission": "app.call:online.city.act",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tab", "action"],
+        "properties": {
+          "tab": {"type": "string", "minLength": 1, "maxLength": 16},
+          "action": {"type": "string", "minLength": 1, "maxLength": 32},
+          "id": {"type": "string", "maxLength": 128},
+          "amount": {"type": "integer", "minimum": 0},
+          "sure": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+# online.builder: players buy a lot and build their own house on it. Guide: docs/developers/BUILDER.md.
+
+enabled = false         # true turns the builder on. The log then says "builder: ON".
+
+currency = "USD"
+payment = "cash_then_bank"  # what a lot and a house are paid from: cash, then the bank for the rest. "cash": cash only
+piece_price = 25        # dollars for each piece of the build. Saving charges what the house costs more than at the last save
+refund_percent = 80     # building smaller, or selling, pays back this share of what the pieces cost
+sell_percent = 60       # selling the lot pays back this share of what the lot cost
+max_lots = 1            # lots one character may own
+plan_slots = 6          # drawings a character may keep, for any lot (1-6)
+max_friends = 8         # friends one lot may have (they open its doors when the lock says Friends)
+default_lock = "owner"  # who opens the outside doors of a new house: "owner", "friends" or "open"
+
+cell_m = 3.0            # the size of a grid cell in metres. The game's pieces are made for this size: do not change it
+send_m = 220            # a house is sent to players this near, and forgotten again 40 m further away
+leave_m = 80            # build mode ends when the owner is this far from the lot
+floor_range_m = 8       # a house's floor may be this far above or below the lot's own height
+
+# Who may make lots with /lot: these operator roles, or any player whose server roles hold `permission`.
+staff_roles = ["owner"]
+permission = "sixm.builder"
+
+new_lot_price = 50000   # what a lot made with /lot here costs at first; /lot price <id> <dollars> changes it
+
+blips = true            # lots for sale and your own lot on the map
+
+# Lots. /lot here <w> <h> [label] makes one where you stand (kept in the server's store); /lot list prints lines like these to
+# copy here. x, y, z: the lot's front left corner, seen from the street. heading: where you look when you face the lot from
+# the street. w and h: cells to the right and away from the street, 4 to 16 (6 to 8 is a good size:
+# a cell is 3 metres).
+# [[lots]]
+# id = "bay-view"
+# label = "Bay View"
+# x = 0.0
+# y = 0.0
+# z = 0.0
+# heading = 0.0
+# w = 8
+# h = 8
+# price = 50000

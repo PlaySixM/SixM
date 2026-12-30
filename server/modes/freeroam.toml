@@ -1,0 +1,176 @@
+# Built-in mode "freeroam": drive and explore together. One character each, your own car from the
+# F8 menu, lobby chat and the player list. No progression, activities or roleplay systems.
+# Docs: docs/developers/SERVER_MODES.md. A data folder's modes/freeroam.toml replaces this file.
+[mode]
+name = "freeroam"
+description = "Freeroam: one character each, your own car, lobby chat and the player list"
+
+[gameplay]
+require_character_to_move = true
+max_characters = 1
+duplicate_login = "reject"
+appearance_file = "runtime-capabilities.json"  # in every server package
+
+[resources]
+start = ["gameplay.characters", "gameplay.lifecycle", "vehicles.freeroam", "online.freeroam", "online.chat"]
+
+[player_commands]
+allowed = ["characters", "character-create", "character-select", "character-menu",
+           "spawncar", "dv", "getin", "getout", "vehicle", "heal-self", "repair-car", "lock-car", "unlock-car",
+           "player-list", "voice-state", "chat", "players"]
+no_session = []
+
+# Your own car is what this mode is about: spawning, locking and repairing it is for every player. The rest of the mod menu
+# (teleport, health, weapons ...) is for staff, as on every server without a [menu] mode (docs/developers/MENU_POLICY.md).
+[menu]
+own_car = true
+
+[grants]
+"gameplay.characters" = ["sessions.read", "sessions.manage", "characters.manage", "characters.data", "commands.register"]
+"gameplay.lifecycle" = ["vitals.read", "vitals.manage", "timers"]
+"vehicles.freeroam" = ["vehicles.read", "vehicles.manage", "world.read", "instances.read", "commands.register"]
+"online.freeroam" = ["vitals.manage", "vehicles.read", "vehicles.manage", "commands.register"]
+# Player actions (online.chat, F8 > Online > Players > a player): positions, sessions, seats and the spectate focus.
+"online.chat" = ["sessions.read", "sixm.ui.send", "sixm.players.status", "commands.register", "world.read", "instances.read",
+                 "vehicles.read", "sixm.players.spectate", "timers", "characters.data"]
+
+[listing]
+mode = "freeroam"
+
+[ui]
+profile = "online"
+resources = ["hud", "notifications", "chat", "players"]
+hud_modules = []
+
+[vitals]
+# 0.2.43 (2026-12-18): double the game's base health of 100 (the SixM bodies), as GTA Online players have more
+# than the street. Respawns and teleport heals fill it; regeneration stops at regen_cap_percent of it; the game shows the share.
+max_health = 200
+runtime_respawn = true
+respawn_health = 0
+respawn_clears_armor = true
+
+# Where characters respawn: replace with your own in gameplay.toml ([[vitals.spawn_points]] there replaces this
+# list). Characters without a home join at the points with join = true; without one they join at the marina.
+[[vitals.spawn_points]]
+name = "spawn.default"
+x = -33.074890
+y = 43.542465
+z = 2.792256
+heading = 28.472508
+
+# Crime and combat (server/combat.cpp, docs/DEVELOPER_GAMEPLAY_API.md "Crime and combat"). The server decides: a game reports where its
+# player's bullets and swings landed and the wanted level it shows; damage, who shares the stars and when they
+# clear are this server's rules.
+[combat]
+enabled = true
+pvp = true                  # damage between players
+pvp_protection = true       # 0.2.43: F8 > Online > PvP Protection, each player's own switch (no damage to or from players)
+pvp_protection_default = false  # on for every character when it first joins
+pvp_protection_cooldown_s = 30  # between two changes of a player's switch
+pvp_protection_combat_s = 15    # no switching it on this long after a hit between players (or while wanted)
+firearm_damage = 25         # per hit, before armour (weapons not listed in [combat.weapons]): 8 body hits from full health
+melee_damage = 20           # a punch: 10 to put down a player at full health (200), as a GTA Online fist fight
+firearm_range_m = 150
+melee_range_m = 2.5         # effective reach of a punch (plus at most 1 m for moving players)
+melee_cone_deg = 90         # a punch: the victim in the attacker's front half (closer than 1.5 m: any direction)
+firearm_cone_deg = 100      # on foot, a shot must be within this of the shooter's heading (180: no check)
+hits_per_second = 12        # hit budget per attacker
+victim_damage_per_second = 200  # player damage one victim takes a second, from everyone together (0: no cap)
+spawn_protection_s = 5      # after a respawn: no player damage either way (ends when the player attacks)
+teleport_protection_s = 15  # after any teleport (the join, a respawn, a home, a door, a race respawn, a menu teleport):
+                            # full health and no damage of any kind (ends when the player attacks); 0: off
+teleport_heal_lock_s = 30   # no heal to full within this long of another player's hit (the protection still applies)
+regen = true                # the server regenerates health (the game's own recharge is switched off). Only for
+                            # players whose game shows the server's health ([ui] profile "online")
+regen_delay_s = 8           # since the last damage
+regen_per_tick = 4          # health per second (to the cap in 25 s from empty)
+regen_cap_percent = 50      # of the maximum, as GTA Online (a teleport heals to full; see teleport_protection_s)
+respawn_fallback_s = 30     # a dead character nobody respawned is respawned by the server
+respawn_at_home = true      # a character's home counts as a safe point
+wanted_clear_on_death = true
+item_combat_lock_s = 10     # no item within this long of taking damage (0: any time)
+
+# NPC loot (0.2.42): cash a player picks up from a dead NPC rises in the game's own wallet; the server credits that
+# rise to the character's SixM cash, but only within kill_window_s of an NPC kill of the player's (its game counts
+# them) and pickups_per_kill rises per kill: an ATM, a saved game, a story character switch or one's own dropped
+# cash is not loot. A new body, death, respawn or reconnect starts a new wallet baseline. A rise above
+# max_per_pickup is not loot (trainer money). The hour and day limits count the ledger's npc-loot grants, so a
+# restart does not reset them. require_kill = false: any rise counts (only if the game's kill reading fails).
+[combat.loot]
+enabled = true
+require_kill = true
+kill_window_s = 60
+pickups_per_kill = 1
+max_per_pickup = 2000
+max_per_hour = 10000
+max_per_day = 50000
+
+[combat.wanted]
+share = true                # the occupants of a wanted player's vehicle become wanted too (nobody else: being
+                            # close by is not enough); a player who loses the police stays clear
+vehicle = true
+min_change_ms = 1000        # one change of a player's own level a second (a later report waits)
+min_level = 1
+drop = 0                    # shared stars = the origin's minus this (at least one)
+max_level = 5
+
+# Where a dead character comes back: the nearest of these (and its home) to where it died. Add hospitals: stand
+# at the entrance in game and send the player command "where" (it answers the server position).
+[[combat.respawn_points]]
+name = "marina"
+x = -33.074890
+y = 43.542465
+z = 2.792256
+heading = 28.472508
+
+# Heal and armour items, a fresh stock with every respawn (player command "use-item <name>").
+[[combat.items]]
+name = "snack"
+health = 50
+per_life = 5
+cooldown_s = 3
+
+[[combat.items]]
+name = "medkit"
+health = 200
+per_life = 1
+cooldown_s = 30
+
+[[combat.items]]
+name = "armour"
+armor = 50
+per_life = 2
+cooldown_s = 10
+
+[world]
+start_hour = 12
+start_minute = 0
+time_scale = 1.0
+
+[world.density]
+traffic = 0.6
+pedestrians = 0.6
+
+[world.capabilities]
+clock = true
+density_channels = ["traffic", "pedestrians"]
+weathers = []
+
+[instances]
+default_instance = "world"
+
+[vehicles]
+# The vehicle models players may spawn (in every server package).
+catalogue_file = "vehicle-catalogue.json"
+track_driver_pose = false
+driver_wrecks = false
+
+# Sent to every player (ui.profile): see docs/developers/SERVER_MODES.md, "Client options".
+[client.nametags]
+show = "all"
+distance_m = 60
+roles = true
+
+[client.menu]
+sections = ["vehicles", "players", "chat", "voice", "controls", "server_info"]

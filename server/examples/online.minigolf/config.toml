@@ -1,0 +1,188 @@
+# online.minigolf: multiplayer minigolf, activity type "minigolf" of online.activities.
+#
+# The server owns the game: who plays, whose turn it is, where every ball lies and the strokes.
+# The shooting player's game plays the putt and reports the ball's path; this resource checks the
+# report against the hole and the player's authoritative position before it counts, then sends it
+# to everyone in the game. Coordinates are server metres (the game's own frame on SixM Online).
+
+lobby_ms = 30000            # from the first join to the countdown (at once when full)
+countdown_s = 3
+min_players = 2             # 2-4 players take turns
+max_players = 4
+join_radius_m = 60.0        # "minigolf join" (chat or F8) works this close to a course's entrance
+
+# Turns
+first_turn_s = 120          # the first shot of the game: time to walk to the first tee
+turn_s = 45                 # every other shot; a turn that runs out costs a stroke
+afk_turns = 3               # this many timed-out turns in a row and the player is out of the game
+max_strokes = 6             # a hole ends for a player at this many strokes (picked up)
+hole_pause_ms = 5000        # the scorecard between holes
+replay_pad_ms = 1200        # after a shot's replay, before the next turn
+
+# Shot checks (server side). A report that fails them still costs the stroke; the ball stays.
+stance_m = 4.0              # the shooter's authoritative position must be this close to the ball
+start_tolerance_m = 1.0     # the reported path must start this close to where the server has the ball
+cup_tolerance_m = 0.75      # "holed" only counts this close (horizontally) to the surveyed cup
+max_shot_m = 35.0           # total path length of one putt
+max_path_points = 24        # samples in one report
+max_shot_ms = 20000         # how long a ball may roll
+require_pose = true         # refuse shots while the server has no position for the shooter
+out_penalty = 1             # strokes added when the ball stops outside the hole (it goes back)
+
+# Rewards (economy anti-dupe rules, goy-anticheat/DESIGN.md): paid once per game through
+# online.activities (request key activity:<game>:<character>), only when at least
+# min_paid_players finished the course, and to each character at most daily_paid_games times
+# per UTC day (this resource's character data "minigolf").
+cash = [600, 400, 300, 200] # by finishing place (fewest strokes first), whole dollars
+rp = [150, 120, 100, 80]
+min_paid_players = 2
+daily_paid_games = 5
+
+# Accounts (account id or display name) allowed to run "minigolf survey" to record holes.
+# Empty: nobody. The console can always print the course table.
+surveyors = []
+
+# Courses. The game's minigolf program (minigolf.cs, 0x31E7EC5F) names two entrances; the
+# activities library lists three course ids (0x51002680, 0x5B2F2226 "dinogolf", 0x7D5DBFF4).
+# The holes' tees and cups are map data, not script data: they are not in any decompiled
+# program. A course is offered only once it has at least one surveyed hole (tee and cup).
+# Survey in game: stand on a tee, "/minigolf survey kinggator 1 tee"; stand on the cup,
+# "/minigolf survey kinggator 1 cup"; optional corner points "... via"; then
+# "/minigolf survey kinggator list" prints the TOML to paste into holes = [...] below.
+[[courses]]
+id = "kinggator"
+name = "King Gator Adventure Golf"
+# Holes from the map data (cups are the numbered cup props, tees the rubber mats; order from the game's
+# golfgatorland walk route). Par is estimated (2 up to 10 m, else 3).
+entrance = {x = -3880.014, y = 706.667, z = 4.02}
+bounds_m = 8.0              # how far from a hole's line (tee, via points, cup) a ball may stop
+holes = [
+  # 1: cup high, tee high; 12.7 m
+  {par = 3, tee = {x = -3872.40, y = 721.14, z = 3.97, heading = 33.5}, cup = {x = -3874.39, y = 731.55, z = 3.14}, via = [{x = -3876.42, y = 727.22, z = 3.60}]},
+  # 2: cup high, tee high; 11.1 m
+  {par = 3, tee = {x = -3877.99, y = 737.98, z = 3.98, heading = 335.0}, cup = {x = -3873.28, y = 748.06, z = 3.01}, via = []},
+  # 3: cup high, tee high; 11.3 m
+  {par = 3, tee = {x = -3865.09, y = 744.35, z = 3.65, heading = 268.1}, cup = {x = -3858.84, y = 741.89, z = 3.44}, via = [{x = -3858.33, y = 744.12, z = 4.14}, {x = -3857.39, y = 742.68, z = 3.62}]},
+  # 4: cup high, tee high; 13.6 m
+  {par = 3, tee = {x = -3846.39, y = 745.44, z = 3.78, heading = 242.2}, cup = {x = -3847.08, y = 735.31, z = 3.18}, via = [{x = -3843.97, y = 744.17, z = 3.78}, {x = -3843.49, y = 742.54, z = 3.81}]},
+  # 5: cup high, tee medium-high; 5.8 m
+  {par = 2, tee = {x = -3848.28, y = 727.35, z = 3.32, heading = 179.7}, cup = {x = -3848.32, y = 721.57, z = 3.32}, via = []},
+  # 6: cup high, tee high; 8.1 m
+  {par = 2, tee = {x = -3836.99, y = 725.41, z = 3.80, heading = 28.6}, cup = {x = -3836.68, y = 730.38, z = 2.77}, via = [{x = -3839.26, y = 729.56, z = 3.14}]},
+  # 7: cup high, tee high; 18.8 m
+  {par = 3, tee = {x = -3832.45, y = 721.41, z = 2.06, heading = 202.7}, cup = {x = -3826.68, y = 723.71, z = 2.05}, via = [{x = -3830.18, y = 716.00, z = 2.84}, {x = -3827.38, y = 715.01, z = 3.11}, {x = -3825.91, y = 717.19, z = 2.71}]},
+  # 8: cup high, tee medium-high; 7.9 m
+  {par = 2, tee = {x = -3817.88, y = 723.78, z = 4.03, heading = 263.9}, cup = {x = -3810.02, y = 722.94, z = 3.88}, via = []},
+  # 9: cup high, tee medium-high; 3.7 m
+  {par = 2, tee = {x = -3803.41, y = 733.05, z = 4.26, heading = 43.6}, cup = {x = -3805.94, y = 735.70, z = 3.10}, via = []},
+  # 10: cup high, tee high; 5.1 m
+  {par = 2, tee = {x = -3817.88, y = 740.49, z = 3.24, heading = 114.3}, cup = {x = -3819.52, y = 737.78, z = 3.23}, via = [{x = -3820.12, y = 739.47, z = 3.25}]},
+  # 11: cup high, tee high; 13.2 m
+  {par = 3, tee = {x = -3826.69, y = 727.53, z = 6.87, heading = 165.7}, cup = {x = -3832.04, y = 715.92, z = 6.89}, via = [{x = -3828.08, y = 722.08, z = 6.86}]},
+  # 12: cup high, tee medium-high; 11.1 m
+  {par = 3, tee = {x = -3851.39, y = 707.13, z = 6.99, heading = 292.2}, cup = {x = -3843.00, y = 703.09, z = 5.26}, via = [{x = -3848.73, y = 708.22, z = 6.49}, {x = -3843.19, y = 704.79, z = 5.34}]},
+  # 13: cup high, tee high; 11.9 m
+  {par = 3, tee = {x = -3838.26, y = 702.07, z = 5.63, heading = 245.1}, cup = {x = -3827.31, y = 700.56, z = 3.92}, via = [{x = -3834.51, y = 700.33, z = 5.09}]},
+  # 14: cup high, tee high; 17.4 m
+  {par = 3, tee = {x = -3821.86, y = 703.82, z = 6.38, heading = 331.8}, cup = {x = -3810.15, y = 713.98, z = 4.59}, via = [{x = -3818.88, y = 709.37, z = 5.85}]},
+  # 15: cup high, tee high; 11.3 m
+  {par = 3, tee = {x = -3809.30, y = 707.17, z = 4.56, heading = 146.0}, cup = {x = -3811.44, y = 696.85, z = 5.01}, via = [{x = -3810.26, y = 705.74, z = 4.58}, {x = -3810.22, y = 699.92, z = 4.78}]},
+  # 16: cup high, tee high; 15.1 m
+  {par = 3, tee = {x = -3817.36, y = 692.80, z = 7.34, heading = 207.1}, cup = {x = -3823.07, y = 686.73, z = 7.24}, via = [{x = -3815.14, y = 688.46, z = 7.53}, {x = -3815.59, y = 686.42, z = 7.97}]},
+  # 17: cup high, tee high; 10.2 m
+  {par = 3, tee = {x = -3831.33, y = 689.30, z = 9.59, heading = 72.1}, cup = {x = -3840.22, y = 692.17, z = 9.64}, via = []},
+  # 18: cup medium, tee medium-high; 5.9 m
+  {par = 2, tee = {x = -3859.62, y = 694.71, z = 9.19, heading = 357.5}, cup = {x = -3859.36, y = 700.61, z = 10.97}, via = []},
+]
+
+[[courses]]
+id = "wildwest"
+name = "Wild West Minigolf"
+# Leisure Land, North Beaches. Hole 18 is left out: the data has no cup for it.
+entrance = {x = -279.144, y = 3734.35, z = 7.632}
+bounds_m = 8.0
+holes = [
+  # 1: cup high, tee medium; 13.5 m
+  {par = 3, tee = {x = -291.49, y = 3744.28, z = 6.66, heading = 340.5}, cup = {x = -301.54, y = 3748.10, z = 6.68}, via = [{x = -290.93, y = 3745.83, z = 6.78}, {x = -293.96, y = 3747.88, z = 6.78}, {x = -299.14, y = 3749.55, z = 6.78}]},
+  # 2: cup high, tee high; 16.7 m
+  {par = 3, tee = {x = -309.07, y = 3753.59, z = 6.58, heading = 52.5}, cup = {x = -315.39, y = 3750.84, z = 6.52}, via = [{x = -314.90, y = 3758.06, z = 7.40}, {x = -315.41, y = 3756.17, z = 7.06}, {x = -314.01, y = 3752.18, z = 6.52}]},
+  # 3: cup high, tee medium; 12.0 m
+  {par = 3, tee = {x = -320.27, y = 3744.99, z = 7.34, heading = 119.3}, cup = {x = -320.31, y = 3734.70, z = 6.21}, via = [{x = -322.65, y = 3743.66, z = 7.32}]},
+  # 4: cup high, tee high; 11.6 m
+  {par = 3, tee = {x = -332.22, y = 3731.83, z = 7.39, heading = 24.9}, cup = {x = -337.00, y = 3742.13, z = 7.19}, via = []},
+  # 5: cup high, tee high; 4.4 m
+  {par = 2, tee = {x = -319.22, y = 3740.67, z = 12.88, heading = 219.6}, cup = {x = -316.60, y = 3737.49, z = 12.68}, via = []},
+  # 6: cup high, tee medium; 13.2 m
+  {par = 3, tee = {x = -322.93, y = 3745.50, z = 13.91, heading = 0.4}, cup = {x = -326.12, y = 3754.80, z = 12.02}, via = [{x = -322.98, y = 3753.78, z = 12.29}]},
+  # 7: cup high, tee medium; 37.0 m
+  {par = 3, tee = {x = -315.98, y = 3783.13, z = 13.13, heading = 296.6}, cup = {x = -345.21, y = 3787.45, z = 7.15}, via = [{x = -313.72, y = 3784.27, z = 13.12}, {x = -317.90, y = 3789.65, z = 12.64}, {x = -322.85, y = 3788.16, z = 11.04}, {x = -333.03, y = 3788.88, z = 8.18}]},
+  # 8: cup high, tee medium; 19.1 m
+  {par = 3, tee = {x = -354.50, y = 3786.23, z = 7.92, heading = 119.6}, cup = {x = -371.14, y = 3776.76, z = 7.60}, via = []},
+  # 9: cup high, tee medium; 17.7 m
+  {par = 3, tee = {x = -364.32, y = 3779.40, z = 7.63, heading = 184.6}, cup = {x = -352.38, y = 3773.03, z = 7.62}, via = [{x = -363.87, y = 3773.85, z = 7.72}, {x = -354.90, y = 3771.66, z = 7.59}]},
+  # 10: cup high, tee medium; 6.2 m
+  {par = 2, tee = {x = -338.46, y = 3770.14, z = 8.54, heading = 316.1}, cup = {x = -334.14, y = 3774.62, z = 7.44}, via = []},
+  # 11: cup high, tee high; 9.6 m
+  {par = 2, tee = {x = -298.51, y = 3767.28, z = 8.64, heading = 267.4}, cup = {x = -291.97, y = 3771.47, z = 8.63}, via = [{x = -293.69, y = 3767.06, z = 8.82}]},
+  # 12: cup high, tee high; 7.8 m
+  {par = 2, tee = {x = -292.93, y = 3780.95, z = 9.24, heading = 263.8}, cup = {x = -285.78, y = 3780.17, z = 8.52}, via = []},
+  # 13: cup high, tee medium; 16.7 m
+  {par = 3, tee = {x = -280.87, y = 3771.54, z = 8.26, heading = 195.9}, cup = {x = -282.74, y = 3769.76, z = 8.28}, via = [{x = -278.90, y = 3764.63, z = 8.88}, {x = -281.32, y = 3764.87, z = 8.71}]},
+  # 14: cup high, tee high; 9.9 m
+  {par = 2, tee = {x = -285.02, y = 3758.25, z = 6.79, heading = 59.3}, cup = {x = -293.39, y = 3759.28, z = 6.53}, via = [{x = -288.63, y = 3760.39, z = 6.74}]},
+  # 15: cup high, tee medium; 5.0 m
+  {par = 2, tee = {x = -299.85, y = 3761.71, z = 6.79, heading = 107.6}, cup = {x = -304.65, y = 3760.19, z = 6.82}, via = []},
+  # 16: cup high, tee medium; 17.1 m
+  {par = 3, tee = {x = -306.35, y = 3737.69, z = 6.74, heading = 269.9}, cup = {x = -310.88, y = 3725.23, z = 6.86}, via = [{x = -304.87, y = 3737.69, z = 6.97}, {x = -304.32, y = 3734.90, z = 7.19}, {x = -308.07, y = 3725.76, z = 7.39}]},
+  # 17: cup high, tee medium; 4.2 m
+  {par = 2, tee = {x = -305.80, y = 3711.38, z = 6.18, heading = 242.0}, cup = {x = -302.11, y = 3709.41, z = 6.17}, via = []},
+]
+
+[[courses]]
+id = "dinogolf"
+name = "Dino Golf"
+game_course = "dinogolf"    # stats course hash 0xDB75C0B2 = joaat("dinogolf")
+enabled = false             # Ambrosia Farms: holes found in the map data; enable once checked in free roam
+entrance = {x = -4493.95, y = 3839.43, z = 20.08}
+bounds_m = 6.0
+holes = [
+  # 1: cup high, tee medium; 10.2 m
+  {par = 3, tee = {x = -4507.04, y = 3851.49, z = 20.13, heading = 1.0}, cup = {x = -4507.21, y = 3861.74, z = 20.13}, via = []},
+  # 2: cup high, tee medium; 9.2 m
+  {par = 2, tee = {x = -4504.98, y = 3865.16, z = 20.12, heading = 336.0}, cup = {x = -4501.23, y = 3873.60, z = 20.12}, via = []},
+  # 3: cup high, tee medium; 11.1 m
+  {par = 3, tee = {x = -4503.74, y = 3877.74, z = 20.13, heading = 355.9}, cup = {x = -4506.88, y = 3887.46, z = 20.13}, via = [{x = -4503.40, y = 3882.50, z = 20.13}]},
+  # 4: cup high, tee medium; 10.2 m
+  {par = 3, tee = {x = -4504.62, y = 3893.06, z = 20.14, heading = 295.9}, cup = {x = -4495.41, y = 3897.54, z = 20.13}, via = []},
+  # 5: cup high, tee medium; 14.2 m
+  {par = 3, tee = {x = -4490.88, y = 3898.27, z = 20.14, heading = 255.0}, cup = {x = -4477.21, y = 3894.60, z = 20.13}, via = []},
+  # 6: cup high, tee medium; 14.2 m
+  {par = 3, tee = {x = -4479.14, y = 3888.86, z = 20.13, heading = 104.9}, cup = {x = -4492.82, y = 3885.21, z = 20.13}, via = []},
+  # 7: cup high, tee medium; 10.6 m
+  {par = 3, tee = {x = -4497.37, y = 3882.72, z = 20.13, heading = 215.2}, cup = {x = -4491.26, y = 3874.05, z = 20.13}, via = []},
+  # 8: cup high, tee medium; 11.1 m
+  {par = 3, tee = {x = -4491.31, y = 3868.58, z = 20.13, heading = 145.0}, cup = {x = -4497.69, y = 3859.46, z = 20.13}, via = []},
+  # 9: cup high, tee medium; 13.4 m
+  {par = 3, tee = {x = -4499.43, y = 3854.06, z = 20.13, heading = 273.2}, cup = {x = -4486.01, y = 3854.81, z = 20.13}, via = []},
+  # 10: cup high, tee medium; 11.0 m
+  {par = 3, tee = {x = -4479.03, y = 3854.90, z = 20.13, heading = 23.0}, cup = {x = -4483.32, y = 3865.00, z = 20.13}, via = []},
+  # 11: cup high, tee medium; 11.2 m
+  {par = 3, tee = {x = -4476.90, y = 3867.32, z = 20.13, heading = 345.9}, cup = {x = -4478.32, y = 3877.45, z = 20.13}, via = [{x = -4475.74, y = 3871.95, z = 20.13}]},
+  # 12: cup high, tee medium; 9.2 m
+  {par = 2, tee = {x = -4475.68, y = 3880.93, z = 20.13, heading = 341.0}, cup = {x = -4472.68, y = 3889.65, z = 20.12}, via = []},
+  # 13: cup high, tee medium; 14.5 m
+  {par = 3, tee = {x = -4467.96, y = 3887.27, z = 20.14, heading = 240.5}, cup = {x = -4455.37, y = 3880.15, z = 20.13}, via = []},
+  # 14: cup high, tee medium; 13.0 m
+  {par = 3, tee = {x = -4456.27, y = 3874.08, z = 20.13, heading = 103.9}, cup = {x = -4468.87, y = 3870.97, z = 20.13}, via = []},
+  # 15: cup high, tee medium; 9.5 m
+  {par = 2, tee = {x = -4471.36, y = 3864.89, z = 20.12, heading = 256.0}, cup = {x = -4462.17, y = 3862.60, z = 20.12}, via = []},
+  # 16: cup high, tee medium; 11.3 m
+  {par = 3, tee = {x = -4464.66, y = 3857.28, z = 20.13, heading = 135.0}, cup = {x = -4472.67, y = 3849.27, z = 20.13}, via = []},
+  # 17: cup high, tee medium; 10.5 m
+  {par = 3, tee = {x = -4468.48, y = 3846.63, z = 20.13, heading = 218.4}, cup = {x = -4467.16, y = 3838.58, z = 20.13}, via = [{x = -4465.48, y = 3842.85, z = 20.13}]},
+  # 18: cup high, tee medium; 4.6 m
+  {par = 2, tee = {x = -4473.03, y = 3834.33, z = 20.13, heading = 89.0}, cup = {x = -4477.62, y = 3834.41, z = 20.63}, via = []},
+]
+
+# Tests only: the resource allowed to replace poses (event online.test.pose). Empty in every preset.
+test_pose_resource = ""

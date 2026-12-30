@@ -1,0 +1,11 @@
+[resource]
+id = "vehicles.police"
+name = "Police motor pool (example)"
+version = "1.0.0"
+description = "Authorised officers go on duty and take a restricted patrol car from a shared motor pool; going off duty returns it."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["vehicles.read", "vehicles.manage", "vehicles.admin", "characters.read", "world.read", "instances.read", "commands.register"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

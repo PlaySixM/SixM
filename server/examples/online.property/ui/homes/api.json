@@ -1,0 +1,83 @@
+{
+  "methods": {
+    "online.property.overview": {"permission": "app.call:online.property.overview"},
+    "online.property.listings": {
+      "permission": "app.call:online.property.listings",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "page": {"type": "integer", "minimum": 1},
+          "sort": {"type": "string"},
+          "show": {"type": "string"},
+          "type": {"type": "string"}
+        }
+      }
+    },
+    "online.property.mine": {
+      "permission": "app.call:online.property.mine",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"page": {"type": "integer", "minimum": 1}}
+      }
+    },
+    "online.property.detail": {
+      "permission": "app.call:online.property.detail",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 64}}
+      }
+    },
+    "online.property.buy": {
+      "permission": "app.call:online.property.buy",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 64}}
+      }
+    },
+    "online.property.sell": {
+      "permission": "app.call:online.property.sell",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 64}}
+      }
+    },
+    "online.property.pin": {
+      "permission": "app.call:online.property.pin",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 64}}
+      }
+    },
+    "online.property.route": {
+      "permission": "app.call:online.property.route",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 64}}
+      }
+    },
+    "online.property.settings": {
+      "permission": "app.call:online.property.settings",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "spawn_at_home": {"type": "boolean"},
+          "spawn_inside": {"type": "boolean"},
+          "toasts": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

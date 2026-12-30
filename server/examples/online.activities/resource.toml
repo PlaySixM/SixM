@@ -1,0 +1,12 @@
+[resource]
+id = "online.activities"
+name = "SixM Online activities"
+version = "1.5.0"
+description = "Generic activity lifecycle (types, instances, invitations, lobby, countdown, results) with an idempotent, persistent reward ledger."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["instances.read", "sessions.read", "economy.read", "economy.admin", "characters.data", "store", "sixm.ui.send", "commands.register", "timers"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"
+"online.progression" = "^1.0"

@@ -1,0 +1,6 @@
+sixm.own-models.v1
+# <game name> <file> <size m> <donor shader> <stock surface>; ("chart": that shader's own colours, no picture); <file>.sxm and <file>.png beside this list, from tools/hoverbike/export.py
+sixm_skyhook_shell skyhook_shell 300 3 chart
+sixm_skyhook_works skyhook_works 300 3 chart
+sixm_skyhook_blade_l skyhook_blade_l 300 3 chart
+sixm_skyhook_blade_r skyhook_blade_r 300 3 chart

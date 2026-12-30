@@ -1,0 +1,17 @@
+{
+  "models": {
+    "ganado": {
+      "label": "Ganado",
+      "category": "car",
+      "seats": 2,
+      "asset": "ganado",
+      "key": "0x65A46D35B8A9CFAD",
+      "support": "experimental",
+      "metadata": {
+        "evidence": "C008: GET_ENTITY_MODEL of a nearby vehicle read 0x65A46D35B8A9CFAD in game; the name was matched offline",
+        "seats_verified": false,
+        "note": "seats is a placeholder until a runtime reads GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS + 1; set max_speed_mps after measuring"
+      }
+    }
+  }
+}

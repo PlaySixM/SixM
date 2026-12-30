@@ -1,0 +1,213 @@
+# SixM gameplay integration (A008). Paths are relative to this file.
+
+[gameplay]
+server_id = "sixm-dev"            # characters belong to this id; one running server per id. With SixM
+                                  # accounts it must be unique: join tokens name it as their audience
+database = "state/gameplay.db"
+resources = "resources"
+authentication = "synthetic"      # "sixm": SixM accounts (production; see [auth]). "synthetic": development
+                                  # only, anyone can log in as "synthetic:<name>". "sixm+synthetic": both
+max_characters = 2
+currency = "USD"
+starting_cash = 10000             # cents: 100.00
+reconnect_grace_s = 120
+duplicate_login = "reject"        # or "replace"
+require_character_to_move = true  # movement intents are ignored until a character is active
+appearance_file = "runtime-capabilities.json"  # what the client runtime (SynthApp) can show; overrides [appearance]
+
+[limits]
+commands_per_second = 5           # per player, token bucket
+command_burst = 10
+login_attempts = 3                # per connection
+
+[player_commands]
+# Commands players may send; the server prepends the player's own session id.
+allowed = ["characters", "character-create", "character-select", "character-menu", "character-retire",
+           "balance", "deposit", "withdraw", "pay", "buy", "inventory", "wear",
+           "apartments", "apartment-buy", "apartment-sell", "apartment-invite", "apartment-enter", "duty",
+           "board", "leavecar", "strike",
+           "garage", "car", "park", "lock",
+           "spawncar", "dv", "getin", "getout", "vehicle", "dealership", "buy-vehicle", "patrol",
+           "look-new", "look-edit", "look-set", "look-wear", "look-preset", "look-trait", "look-view", "look-save", "look-cancel",
+           "clothes", "buy-clothes", "haircut", "hair-color", "beard", "outfits", "outfit-save", "outfit-wear", "outfit-delete", "uniform"]
+# Commands that take no session argument.
+no_session = ["apartments"]
+
+# C016: what the in-game interface shows. Without this section a server is "freeroam": the
+# status line, health and armour and the vehicle block; no bank page, inventory hotkey or
+# cash/bank/job display. This development server runs the roleplay reference resources, so it
+# enables them. hud_modules: vitals, location, needs, voice, vehicle, economy.
+[ui]
+profile = "roleplay"
+resources = ["hud", "notifications", "character", "inventory", "bank", "dealership", "property"]
+hud_modules = ["vitals", "location", "needs", "voice", "vehicle", "economy"]
+
+# What each resource may do (the operator grants; resources request in resource.toml).
+[grants]
+"gameplay.melee" = ["commands.register", "world.read", "vitals.read", "vitals.manage", "timers"]
+"gameplay.characters" = ["sessions.read", "sessions.manage", "characters.manage", "characters.data", "commands.register"]
+"gameplay.banking" = ["economy.read", "economy.transfer", "commands.register"]
+"gameplay.shops" = ["gameplay.define", "shops.buy", "inventory.read", "inventory.manage", "commands.register"]
+"gameplay.apartments" = ["gameplay.define", "property.read", "property.manage", "commands.register"]
+"gameplay.jobs" = ["economy.admin", "characters.data", "commands.register", "timers"]
+# C009 reference resources in server/examples (copy them into resources/ to enable; they need
+# a server built with MSix gameplay 0.3).
+"gameplay.lifecycle" = ["vitals.read", "vitals.manage", "timers"]
+"gameplay.garage" = ["vehicles.read", "vehicles.manage", "vehicles.admin", "world.read", "instances.read", "commands.register"]
+# C011 appearance examples in server/examples (copy them into resources/ to enable; they need MSix
+# gameplay 0.4 and a [character_appearance] catalogue).
+"appearance.creator" = ["appearance.read", "appearance.manage", "sessions.read", "sessions.manage", "commands.register"]
+"appearance.clothing_store" = ["appearance.read", "appearance.manage", "economy.read", "economy.admin", "commands.register"]
+"appearance.barber" = ["appearance.read", "appearance.manage", "economy.read", "economy.admin", "commands.register"]
+"appearance.wardrobe" = ["appearance.read", "appearance.manage", "characters.read", "characters.manage", "commands.register"]
+"appearance.uniforms" = ["appearance.read", "appearance.manage", "appearance.admin", "characters.read", "characters.manage", "commands.register"]
+# C013 vehicle examples in server/examples (copy them into resources/ to enable; they need MSix
+# gameplay 0.5 and a [vehicles] catalogue).
+"vehicles.freeroam" = ["vehicles.read", "vehicles.manage", "world.read", "instances.read", "commands.register"]
+"vehicles.dealership" = ["vehicles.read", "vehicles.admin", "economy.read", "economy.admin", "commands.register"]
+# C016/C017: server-authorised sandbox actions (server/examples/sandbox.freeroam; off until its config
+# says who and what). To tell launchers, also add a [mods] section, for example:
+#   [mods]
+#   mode = "freeroam"              # vanilla | approved | freeroam | custom | developer
+#   extensions = false             # client extensions; the launcher keeps native staging off regardless
+#   gameplay = ["health_restoration", "invincibility"]   # the same names as the resource's actions
+#   restricted = ["currency_grant"]
+"sandbox.freeroam" = ["sessions.read", "vitals.read", "vitals.manage", "economy.read", "economy.admin", "world.read", "timers", "commands.register"]
+"vehicles.police" = ["vehicles.read", "vehicles.manage", "vehicles.admin", "characters.read", "world.read", "instances.read", "commands.register"]
+# Outbound HTTP example in server/examples (docs/HTTP_API.md): it reaches only what [http] below allows.
+"example.backend" = ["http.request", "commands.register", "players.notify"]
+
+# The mod menu (F8) on this server (docs/developers/MENU_POLICY.md). Absent (since 0.2.48): players have none, staff (admin,
+# moderator) keep it, and F8 opens the Online page: character, homes, races, voice, leaving.
+# [menu]
+# mode = "everyone"                  # the mod menu for "everyone", for "roles" (only `roles`), or F8 "off"
+# roles = ["admin", "moderator"]
+# [menu.features]                    # true / "allow", false / "deny", or the roles that keep it
+# noclip = ["admin"]
+# god_mode = ["admin"]
+# spectate = ["admin"]
+# The game's own wallet (docs/developers/GAME_WALLET.md): "read", or "mirror" (the native HUD money shows the
+# character's server cash, up to game_wallet_cap dollars).
+# [economy]
+# game_wallet = "mirror"
+# game_wallet_cap = 20000   # up to 1000000000: above 20000 the game module raises GTA VI's own $20,000 pocket limit
+
+# What the (synthetic) client runtime can display; a real runtime adapter publishes this.
+[appearance]
+archetypes = ["female", "male"]
+skin_tones = 12
+hair_styles = 40
+hair_colors = 64
+
+[appearance.clothing]
+torso = { max_drawable = 300, max_texture = 20 }
+legs = { max_drawable = 200, max_texture = 20 }
+
+# How the server appears in status queries and the server directory (A009).
+# SixM accounts (A011): signed join tokens from the account service. Used when authentication
+# includes "sixm"; such a server needs TLS (on by default with --data) and its own server_id.
+[auth]
+issuer = ""                       # the account service, e.g. "https://accounts.example.com" (exact, no trailing slash)
+# Join tokens are bound to this server's TLS key (aud "pin:sha256/..."); no audience setting is needed.
+jwks_url = ""                     # default: {issuer}/api/auth/jwks
+jwks_file = ""                    # a fixed JWKS file instead of fetching it (offline servers)
+jwks_refresh_s = 600              # key refresh; an unknown key also triggers one (at most every 30 s)
+
+[listing]
+region = "local"
+mode = "freeroam"
+tags = ["dev", "gameplay"]
+visibility = "private"            # synthetic authentication always forces private
+
+# Central server directory (sixm-directory). Empty url: not listed anywhere.
+[directory]
+url = ""                          # e.g. "http://127.0.0.1:30200"
+token_file = ""                   # file holding the directory's registration token
+host = ""                         # public address to announce (empty: the directory uses the connection's source address)
+heartbeat_s = 30
+
+# Outbound HTTP from resources (msix.http, permission http.request; docs/HTTP_API.md). Nothing is
+# reachable until it is listed here. HTTPS only (plain http:// only for private targets you name);
+# certificates are always verified; a name that resolves to a private or metadata address is refused
+# unless its entry says private = true. An official realm refuses all requests unless
+# allow_on_official_realm = true.
+# [http]
+# allow = ["https://api.example.com/v1/"]            # every resource granted http.request
+# timeout_ms = 10000
+# max_in_flight = 4                                  # per resource
+# requests_per_second = 10                           # per resource
+# [http.resources."example.backend"]                 # one resource only
+# allow = [{ url = "https://backend.internal:8443/api/", private = true }]
+# headers = { Authorization = { env = "EXAMPLE_BACKEND_TOKEN" } }   # added by the server; the script never sees it
+
+# ---- C009: vitals, world state and vehicles (MSix gameplay 0.3) ---------------------------
+# Server-authoritative state. What a client runtime can present is published below; an empty
+# list means the runtime has qualified nothing yet, so the server refuses those values
+# ("unsupported"). See docs/GAMEPLAY_CAPABILITIES_C009.md.
+
+[vitals]
+armor_absorption_percent = 100    # share of a hit that armour takes while it lasts
+respawn_health = 0                # 0: the health maximum (100)
+respawn_clears_armor = true
+
+[[vitals.spawn_points]]
+name = "spawn.default"
+x = 0.0
+y = 0.0
+z = 0.0
+heading = 0.0
+
+[world]
+start_hour = 12
+start_minute = 0
+time_scale = 1.0                  # game seconds per real second
+max_transition_s = 600
+# weather = "clear"               # must be a published weather
+# capabilities_file = "world-capabilities.json"
+
+# [world.capabilities] is left out: nothing is claimed without a mode, and with one (mode = "freeroam") the mode's own hold.
+
+[instances]
+default_instance = "world"        # the open world; property interiors and server-defined instances are others
+max_instances = 4096
+max_members = 1024
+
+# C011: character appearance schema 2 (MSix gameplay 0.4). The client runtime publishes the catalogue
+# of models, parameters and items it can draw; no catalogue is qualified on a runtime yet, so schema 2
+# appearances are refused and schema 1 ([appearance] above) stays in use. For development and the
+# examples, the synthetic demo catalogue: catalogue_file = "../examples/appearance-catalogue.demo.json"
+[character_appearance]
+max_previews = 256
+preview_idle_s = 600              # an untouched preview ends ("expired") after this long
+# catalogue_file = "appearance-catalogue.json"
+# client_catalogue_etag = "8a5a65a38008785d"  # 0.2.42.1: the etag told to game clients instead of the catalogue's own
+#                                             # (they take only etags they were built for; model ids are names)
+
+[vehicles]
+track_driver_pose = false  # opt-in logical vehicle follows the validated driver pose
+max_per_owner = 10
+max_spawned = 256
+stream_radius_m = 400.0           # vehicle state goes to players this close, and to occupants
+stream_hz = 4
+owner_grace_s = 60                # C013: a spawn bound to a character outlives it by this long
+max_entitlements = 256            # C013: restricted-model entitlements per character
+driver_wrecks = false             # C013: accept "wrecked" in a driver's damage report (a modified client could destroy any car it drives)
+# catalogue_file = "vehicle-catalogue.json"
+
+[vehicles.catalogue.models]       # no vehicle model is qualified on a runtime yet
+
+# [online] ambient_ped_models (the population models) is set by presets that turn [population] on: tests append
+# their own [online] table to this file, so it is not declared here (tests/shared-population.ps1 adds it).
+
+# 0.2.43 shared pedestrians (server/population_world.hpp): the server decides the pedestrians, the nearest player's game
+# runs each, everyone else sees a copy; clients with it show no pedestrians of their own. Off by default; to switch it
+# on set enabled = true (rollback: enabled = false). Models come from [online] ambient_ped_models ("<model>[:outfits]";
+# without a count, the creator catalogue's outfits for the model).
+[population]
+enabled = false
+classes = ["pedestrians"]
+peds_per_area = 12
+spawn_min_m = 25
+spawn_max_m = 90
+owner_radius_m = 90
+despawn_after_s = 10

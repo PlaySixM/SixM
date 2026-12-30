@@ -1,0 +1,224 @@
+# online.races: checkpoint races, activity types "race.foot" and "race.vehicle".
+#
+# Vehicle races are measured from the racer's car (msix.vehicles.seat_of). 0.2.42: the online preset offers them too
+# (five of the six races are vehicle races); vehicles_enabled = false leaves only the foot races.
+vehicles_enabled = true
+# 0.2.43 (player report: a race started by itself for a player who was cruising, then held them on "return to start"):
+# players join only with "race join <id>" or the menu; a start area only says how (start_join is gone). A race needs
+# min_racers racers (at least 2), in a vehicle race each driving their own car (a passenger or a racer on foot is taken
+# out at the countdown; too few and the race is cancelled with the reason).
+start_hint = true          # entering a start area (not racing) says how to join that race, at most every 5 minutes
+min_racers = 2             # at least 2 on a real server (below 2, or separate_cars = false, only with test_pose_resource)
+separate_cars = true       # vehicle races: one racer per car, the driver
+start_grid = true          # every racer, wherever they are, is placed on a grid slot behind the start line, facing the road
+grid_lead_s = 5            # the grid is placed this long before the lobby ends; racers are held on their slots until GO
+start_timeout_s = 45       # a racer not at the start line this long after GO leaves the race
+tick_ms = 100              # how often poses are read and checkpoints validated
+position_interval_ms = 500 # online.race.position to each racer
+lobby_ms = 30000           # from the first join to the countdown (at once when full)
+countdown_s = 3
+dnf_timeout_s = 60         # after the winner finishes, the others have this long
+max_race_s = 900           # a race still running after this long ends (everyone left is DNF)
+vertical_tolerance_m = 8.0 # a checkpoint counts within its radius horizontally and this far above or below it
+max_gap_ms = 1500          # observations missing longer than this break the path (a shorter gap still counts)
+respawn_cooldown_ms = 3000 # "race respawn" (back to the last checkpoint) at most this often
+
+# Movement plausibility, per mode. A pose further from the last accepted pose than
+# max_mps * tolerance * elapsed + slack_m is refused: no checkpoint counts until the player is
+# again where they could have got to, and the path into that pose never counts. These checks only read the server's poses; the server's
+# own movement rules for pedestrians and vehicles are unchanged.
+[speed]
+foot_max_mps = 12.0        # a sprint
+foot_tolerance = 1.25
+vehicle_max_mps = 90.0
+vehicle_tolerance = 1.2
+slack_m = 3.0
+# A finish faster than the shortest way through the checkpoints at this average (from a standing start) earns nothing: no
+# money and no RP. Nothing else happens to the racer. Lag only makes a time longer, and no honest run comes near these.
+foot_best_mps = 9.0        # 32 km/h all the way
+vehicle_best_mps = 60.0    # 216 km/h all the way
+
+# Tests only: the resource allowed to replace poses (event online.test.pose). Empty in every preset.
+test_pose_resource = ""
+
+# Joining like GTA Online (0.2.43). Each start has a circle the game draws. A driver in their own car (standing,
+# for a foot race) who stays in it slower than stop_mps for hold_s joins that race's lobby; leaving it (beyond leave_m)
+# before the race starts leaves the lobby. Decided by the server from its own positions; rolling through joins nothing.
+[auto_join]
+enabled = true
+radius_m = 10              # the circle at each start
+leave_m = 15               # out beyond this before the start: out of the lobby
+stop_mps = 2.0             # stopped: slower than this
+hold_s = 5                 # stopped in the circle this long joins
+
+# Leaving the route (0.2.41). Only while a race runs and the racer has not finished: a racer who stays far from the
+# rest of the race (the line through the last checkpoint passed and those still ahead, never just the start) gets a
+# warning with a countdown on the objective line, and then leaves the race as with Leave Race (not finished). Coming
+# back cancels it at once, and the countdown pauses while they head back.
+[abandon]
+enabled = true
+foot_off_route_m = 250     # farther than this from the route is off it (foot races)
+vehicle_off_route_m = 500  # ... in vehicle races
+leg_factor = 0.5           # a long leg allows more room: a leg of L metres allows max(the above, L * leg_factor)
+confirm_s = 3              # off the route this long before the warning (a short detour, a car thrown by a crash)
+grace_s = 30               # the warning's countdown
+returning_m = 15           # the countdown pauses while the racer gets this much closer every returning_s
+returning_s = 5
+max_off_route_s = 180      # off the route this long in all leaves the race even while heading back
+respawn_ignore_s = 10      # after a death's respawn, Respawn at Checkpoint or any jump no vehicle makes, nothing counts this long
+teleport_m = 100           # a jump this far beyond what a vehicle covers between two checks is a respawn or a teleport
+dead_max_s = 120           # a death with no respawn event pauses the check at most this long
+check_ms = 500
+
+# Not racing (0.2.43): a racer who gets no closer to the next checkpoint for idle_s leaves the race as with Leave Race;
+# the last warn_s show a countdown on the objective line. Progress: progress_m closer than their best so far (a
+# checkpoint resets it). Never while dead (at most [abandon] dead_max_s) or while a respawn is being placed.
+[idle]
+enabled = true
+idle_s = 90
+warn_s = 20
+progress_m = 15
+
+# Races. Coordinates are server metres. cash and rp are paid by finishing position (whole units); dnf_rp to those still
+# racing at the end. description: one line for the race list (race list, the blip's race). start.heading: the road's
+# direction at the start line (clockwise degrees from north, server frame): the start gate, the grid and the arrow to the
+# first checkpoint face it (default: toward checkpoint 1).
+#
+# 0.2.42 routes (2026-12-16).
+# Every route was rebuilt from driven positions in the client logs of 2026-12-13..16 (127k vehicle samples, 25k moving
+# player observations): each checkpoint is the median of
+# positions driven in the race's own direction, so it sits in the lane that flows the race's way. The old Marina Dash
+# ran south on the northbound carriageway of the divided road west of the bay (its points were recorded driving north,
+# then reversed): that was the wrong-way run. Per checkpoint: leg length, travel heading, distance to the nearest
+# position driven the race's way ("lane", at most 4 m), and where the oncoming traffic was seen ("oncoming": + is to the
+# left, as right-hand traffic puts it; "none seen": only the race's direction was ever driven there).
+# NEEDS AN IN-GAME CHECK: one drive through each (the report lists the steps).
+
+[[races]]
+id = "marina-dash"
+name = "Marina Dash"
+description = "Beginner foot sprint: south down the marina boulevard, then west along the bay road to the junction. Short and flat."
+mode = "foot"
+laps = 1
+max_players = 8
+min_players = 2
+# Route check (offline):
+# 329 m, 4 checkpoints, about 55 s at 6 m/s. Direction: with traffic, see the report.
+start = {x = -57.4, y = -16.7, z = 2.2, radius = 12.0, heading = 194.0}
+checkpoints = [
+  {x = -82.4, y = -101.5, z = 2.0, radius = 10.0},  # 89 m, heading 199, lane 0.4 m, oncoming +2.7 m
+  {x = -149.8, y = -145.2, z = 2.1, radius = 10.0},  # 89 m, heading 274, lane 0.6 m, oncoming +1.1 m
+  {x = -233.1, y = -114.1, z = 2.2, radius = 10.0},  # 90 m, heading 291, lane 0.0 m, oncoming +1.5 m
+  {x = -291.3, y = -95.5, z = 2.2, radius = 10.0},  # 61 m, heading 293, lane 0.0 m, oncoming +5.1 m
+]
+cash = [1500, 1000, 750, 500]
+rp = [300, 220, 160, 120]
+dnf_rp = 40
+
+[[races]]
+id = "marina-loop"
+name = "Dockside Run"
+description = "From the docks north on the divided road, then east along the bay road and up the marina boulevard."
+mode = "vehicle"
+laps = 1
+max_players = 8
+min_players = 2
+# Route check (offline):
+# 788 m, 4 checkpoints, about 39 s at 20 m/s. Direction: with traffic, see the report.
+start = {x = -447.8, y = -498.0, z = 2.7, radius = 30.0, heading = 9.0}
+checkpoints = [
+  {x = -396.4, y = -286.0, z = 2.5, radius = 16.0},  # 221 m, heading 9, lane 0.6 m, oncoming +1.4 m
+  {x = -307.5, y = -105.7, z = 2.1, radius = 16.0},  # 223 m, heading 78, lane 0.8 m, oncoming +1.7 m
+  {x = -98.3, y = -131.5, z = 2.1, radius = 16.0},  # 220 m, heading 50, lane 0.2 m, oncoming +0.2 m
+  {x = -53.7, y = -18.8, z = 2.2, radius = 16.0},  # 123 m, heading 20, lane 0.0 m, oncoming +3.9 m
+]
+cash = [5000, 3500, 2500, 1500]
+rp = [600, 450, 350, 250]
+dnf_rp = 80
+
+[[races]]
+id = "north-sprint"
+name = "North Highway Sprint"
+description = "Highway sprint: flat out north on the long straight, then a right-hand sweep to the finish."
+mode = "vehicle"
+laps = 1
+max_players = 8
+min_players = 2
+# Route check (offline):
+# 908 m, 4 checkpoints, about 30 s at 30 m/s. Direction: with traffic, see the report.
+start = {x = -425.3, y = 56.2, z = 2.2, radius = 30.0, heading = 353.0}
+checkpoints = [
+  {x = -428.1, y = 282.0, z = 2.3, radius = 16.0},  # 228 m, heading 5, lane 0.6 m, oncoming +19.6 m
+  {x = -426.9, y = 498.8, z = 2.5, radius = 16.0},  # 224 m, heading 1, lane 0.8 m, oncoming -6.4 m
+  {x = -431.0, y = 684.5, z = 2.3, radius = 16.0},  # 201 m, heading 3, lane 1.0 m, oncoming +8.8 m
+  {x = -349.9, y = 896.0, z = 3.0, radius = 16.0},  # 255 m, heading 79, lane 0.0 m, oncoming none seen
+]
+cash = [4000, 2800, 2000, 1200]
+rp = [500, 380, 280, 200]
+dnf_rp = 70
+
+[[races]]
+id = "west-straight"
+name = "West Straight"
+description = "Short drag race west along the boulevard: one gentle kink, full throttle all the way."
+mode = "vehicle"
+laps = 1
+max_players = 8
+min_players = 2
+# Route check (offline):
+# 476 m, 2 checkpoints, about 17 s at 28 m/s. Direction: with traffic, see the report.
+start = {x = -504.8, y = -194.4, z = 2.2, radius = 30.0, heading = 273.0}
+checkpoints = [
+  {x = -724.3, y = -192.9, z = 2.4, radius = 16.0},  # 225 m, heading 272, lane 0.0 m, oncoming +0.5 m
+  {x = -970.1, y = -195.8, z = 2.3, radius = 16.0},  # 251 m, heading 254, lane 0.0 m, oncoming +0.8 m
+]
+cash = [2500, 1800, 1200, 800]
+rp = [350, 260, 190, 140]
+dnf_rp = 50
+
+[[races]]
+id = "marina-northside"
+name = "Marina to Northside"
+description = "Long point-to-point: the marina boulevard, the bay road west, then the whole north straight."
+mode = "vehicle"
+laps = 1
+max_players = 8
+min_players = 2
+# Route check (offline):
+# 1424 m, 7 checkpoints, about 59 s at 24 m/s. Direction: with traffic, see the report.
+start = {x = -70.8, y = -68.5, z = 2.2, radius = 30.0, heading = 200.0}
+checkpoints = [
+  {x = -242.3, y = -111.1, z = 2.2, radius = 16.0},  # 223 m, heading 289, lane 0.4 m, oncoming +1.7 m
+  {x = -401.0, y = -10.5, z = 2.4, radius = 16.0},  # 207 m, heading 305, lane 0.7 m, oncoming +5.2 m
+  {x = -430.4, y = 190.1, z = 2.2, radius = 16.0},  # 221 m, heading 5, lane 0.5 m, oncoming +7.2 m
+  {x = -423.4, y = 412.1, z = 2.0, radius = 16.0},  # 227 m, heading 354, lane 0.9 m, oncoming +26.0 m
+  {x = -436.5, y = 625.4, z = 2.3, radius = 16.0},  # 221 m, heading 9, lane 0.7 m, oncoming +0.2 m
+  {x = -425.2, y = 832.4, z = 2.0, radius = 16.0},  # 221 m, heading 32, lane 0.0 m, oncoming none seen
+  {x = -349.9, y = 896.0, z = 3.0, radius = 16.0},  # 104 m, heading 79, lane 0.0 m, oncoming none seen
+]
+cash = [7000, 5000, 3500, 2000]
+rp = [800, 600, 450, 320]
+dnf_rp = 100
+
+[[races]]
+id = "southern-highway"
+name = "Southern Highway"
+description = "Long point-to-point: the marina, the bay road, south on the divided road and down the highway."
+mode = "vehicle"
+laps = 1
+max_players = 8
+min_players = 2
+# Route check (offline):
+# 965 m, 6 checkpoints, about 40 s at 24 m/s. Direction: with traffic, see the report.
+start = {x = -184.7, y = -135.7, z = 2.2, radius = 30.0, heading = 295.0}
+checkpoints = [
+  {x = -308.5, y = -105.7, z = 2.1, radius = 16.0},  # 135 m, heading 245, lane 0.5 m, oncoming -0.5 m
+  {x = -389.1, y = -156.0, z = 1.8, radius = 16.0},  # 107 m, heading 211, lane 0.0 m, oncoming +13.1 m
+  {x = -442.6, y = -355.3, z = 2.2, radius = 16.0},  # 226 m, heading 185, lane 0.0 m, oncoming +22.9 m
+  {x = -453.3, y = -474.7, z = 2.3, radius = 16.0},  # 127 m, heading 193, lane 0.4 m, oncoming +5.9 m
+  {x = -507.7, y = -688.4, z = 10.1, radius = 16.0},  # 227 m, heading 201, lane 0.0 m, oncoming none seen
+  {x = -580.2, y = -805.5, z = 2.3, radius = 16.0},  # 142 m, heading 238, lane 0.0 m, oncoming -18.6 m
+]
+cash = [6500, 4500, 3200, 1900]
+rp = [750, 560, 420, 300]
+dnf_rp = 100

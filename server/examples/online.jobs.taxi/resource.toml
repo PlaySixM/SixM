@@ -1,0 +1,13 @@
+[resource]
+id = "online.jobs.taxi"
+name = "SixM Online taxi job"
+version = "1.3.0"
+description = "Taxi fares in your own car: drive to the pickup, stop, drive the fare to the drop-off and stop. The server judges every trip from its own poses and pays a capped fare through online.activities."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sessions.read", "instances.read", "world.read", "vehicles.read", "store", "sixm.ui.send", "commands.register", "timers", "sixm.npcs"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"
+"online.activities" = "^1.4"   # each fare is a one-player activity: its ledger pays it once
+"online.progression" = "^1.0"

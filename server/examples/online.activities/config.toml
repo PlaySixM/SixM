@@ -1,0 +1,35 @@
+# online.activities: the activity framework of SixM Online.
+
+# Resources that may register activity types and drive instances (create, start, finish,
+# complete). A community resource is added here by the operator.
+type_resources = ["online.races", "online.missions", "online.pool", "online.minigolf", "online.street", "online.jobs.taxi", "online.jobs.courier"]
+
+currency = "USD"
+max_cash_reward = 25000     # whole units per participant per instance
+max_stake = 100000          # whole units: the largest stake a type resource may hold for one player (bets)
+stake_resources = ["online.street", "online.jobs.taxi"]  # the only resources that may take, pay, refund or forfeit stakes
+max_rp_reward = 5000        # per participant per instance
+ledger_size = 200           # reward ledger entries kept per character (oldest dropped)
+completed_keep_s = 600      # a completed instance answers repeated calls for this long
+# Activities (a type, or all "type.*") whose players are told at their next login that a restart ended them unpaid.
+restart_note = ["race", "mission", "pool", "minigolf", "street"]
+
+# Daily limits per account (UTC day; 0 = off;): the cash all activities together may pay an account
+# (rewards create money), and the cash an account may win from other players (bets, taxi rides).
+[limits]
+created_daily = 0
+received_daily = 0
+
+# Limits of one kind of activity ("race": race.foot and race.vehicle), per account. A payout past the hour's or the day's
+# is cut to what is left (0 = off). The same small group (at most group_max accounts) again and again earns less: within
+# group_window_h hours of its first race the first group_full pay in full, each one after group_step_percent less, never
+# below group_least_percent. Only money: RP, places and times stay.
+[limits.types.race]
+hourly = 10000
+daily = 50000
+label = "race"
+group_max = 4
+group_window_h = 6
+group_full = 3
+group_step_percent = 25
+group_least_percent = 25

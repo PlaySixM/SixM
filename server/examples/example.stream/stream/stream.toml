@@ -1,0 +1,10 @@
+# Every .opus file is a sound, named by its path without .opus: "sounds/horn".
+
+[[texture]]
+dictionary = "example_stream_signs"   # new names start with the resource id's prefix: example_stream_
+files = ["signs/open.png"]            # the texture "open"
+
+[[model]]
+name = "example_stream_crate"
+file = "models/crate.sxm"             # sixm-server --make-sxm crate.obj crate.sxm
+donor = "prop_am_camera_action_01a"   # built on the game's own small camera prop (shaders, collision)

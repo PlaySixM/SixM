@@ -1,0 +1,88 @@
+/* The house builder's own rules; colours, letters and the small menu at the lot are menu.css (one look with Furnish, City, Homes).
+   Build mode: a bar on top (the lot, pieces, undo, floors, money, Save), a tray of cards at the bottom with the six steps under it.
+   Everything between them is the game: transparent, and every press there goes to the lot. */
+html { font-size: round(down, clamp(10px, min(1.852vh, 1.0417vw), 48px), 1px); }  /* menu.css's size; on narrow screens (4:3, 16:10) the bar still fits */
+button, input { font: inherit; color: inherit; border: 0; }
+[hidden] { display: none !important; }
+.bx { position: fixed; inset: 0; outline: none; cursor: default; }
+.bx.draw { cursor: crosshair; }
+.bx.looking, .bx.looking * { cursor: none; }
+.act { min-height: 1.9rem; background: var(--line); color: var(--text); }
+.act:hover, .act:focus-visible { background: var(--text); color: var(--ink); outline: 0; }
+.act.go { background: var(--pink); color: var(--ink); }
+.act[disabled] { background: var(--line); color: var(--text); opacity: 0.4; cursor: default; }
+
+/* ---- the top bar: groups of equal height on one strip ---- */
+.strip { position: absolute; left: 0; right: 0; top: 0; height: 3.2rem; display: flex; align-items: stretch; gap: 0.15rem; background: var(--panel); }
+.strip .lot { display: flex; align-items: center; padding: 0 1.2rem; background: var(--pink); color: var(--ink); font-size: 1.4rem; font-weight: 700;
+  max-width: 20rem; white-space: nowrap; overflow: hidden; }
+.strip .lot span { overflow: hidden; text-overflow: ellipsis; }
+.meter { display: flex; flex-direction: column; justify-content: center; gap: 0.3rem; width: 13rem; padding: 0 1rem; }
+.meter p { margin: 0; display: flex; justify-content: space-between; font-size: 0.95rem; font-weight: 700; }
+.meter p em { font-style: normal; color: var(--text-2); }
+.meter .bar { height: 0.35rem; }
+.meter .bar i { background: var(--text); }
+.meter.near .bar i { background: var(--sun); }
+.meter.full .bar i { background: var(--bad); }
+.gap { flex: 1; }
+.tb { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 3.2rem; padding: 0 0.9rem; background: var(--row); font-size: 1rem; font-weight: 700;
+  white-space: nowrap; cursor: pointer; }
+.tb:hover, .tb:focus-visible { background: #4b4b55; outline: 0; }
+.tb.on { background: var(--text); color: var(--ink); }
+.tb[disabled] { opacity: 0.4; background: var(--row); cursor: default; }
+.tb.go { background: var(--pink); color: var(--ink); padding: 0 1.4rem; font-size: 1.1rem; }
+.tb.go:hover, .tb.go:focus-visible { background: var(--text); }
+.tb.go[disabled] { background: var(--row); color: var(--text); }
+.tb svg { width: 1.3rem; height: 1.3rem; }
+kbd { font: inherit; font-size: 0.85rem; min-width: 1.5rem; padding: 0.1rem 0.35rem; text-align: center; background: var(--ink); color: var(--text); }
+.pay { display: flex; flex-direction: column; justify-content: center; padding: 0 1rem; text-align: right; font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+.pay small { font-size: 0.85rem; color: var(--text-2); }
+.pay.bad b { color: var(--bad); }
+
+/* ---- the bottom: hint, cards, steps ---- */
+.dock { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; }
+.hint { align-self: center; display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; padding: 0.45rem 1rem; background: var(--panel); border-bottom: 0.25rem solid var(--pink);
+  font-size: 1.1rem; font-weight: 700; }
+.hint.bad { border-bottom-color: var(--bad); }
+.hint.good { border-bottom-color: var(--good); }
+.hint.warn { border-bottom-color: var(--sun); }
+.tray { background: var(--panel); padding: 0.5rem 1.6rem 0.6rem; min-height: 8.8rem; display: flex; justify-content: center; flex-wrap: wrap; gap: 0.5rem 1.3rem; }
+.grp > h3 { margin: 0 0 0.35rem; font-size: 0.9rem; font-weight: 700; color: var(--text-2); white-space: nowrap; }
+.set { display: flex; gap: 0.3rem; }
+.cd { width: var(--cw, 5rem); padding: 0; background: var(--row); cursor: pointer; display: block; text-align: center; }
+.cd svg { display: block; width: 100%; height: var(--ch, 3.4rem); }
+.cd span { display: flex; align-items: center; justify-content: center; height: 1.75rem; font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.cd:hover { background: #4b4b55; }
+.cd.cur { outline: 0.15rem solid var(--text); outline-offset: 0; }
+.cd.on { background: var(--text); color: var(--ink); outline: 0.2rem solid var(--text); }
+.cd[disabled] { opacity: 0.4; cursor: default; background: var(--row); }
+.cd.two span { height: 2.6rem; white-space: normal; padding: 0 0.2rem; }
+.steps { display: flex; gap: 0.15rem; background: var(--ink); padding: 0 1.6rem; }
+.step { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.6rem; height: 2.7rem; font-size: 1.05rem; font-weight: 700; color: var(--text-2); background: none;
+  border-top: 0.25rem solid var(--line); padding-bottom: 0.25rem; cursor: pointer; white-space: nowrap; }
+.step:hover, .step:focus-visible { color: var(--text); outline: 0; }
+.step.done { border-top-color: var(--text-2); }
+.step.on { color: var(--text); border-top-color: var(--pink); }
+.step.warn { border-top-color: var(--sun); }
+.step.next { flex: 0 0 10rem; background: var(--text); color: var(--ink); border-top-color: var(--text); }
+.step.next:hover, .step.next:focus-visible { background: var(--pink); border-top-color: var(--pink); color: var(--ink); }
+
+/* The size of what is being drawn, or why it cannot go there: beside the cursor. */
+.tag { position: absolute; left: 0; top: 0; padding: 0.25rem 0.6rem; background: var(--ink); border-left: 0.3rem solid var(--good); font-size: 1rem; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.tag.bad { border-left-color: var(--bad); }
+
+/* A question over the lot: leaving, a slot, a code. Same box as in the menus. */
+.ask { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 26rem; background: var(--panel); }
+.ask .top { min-height: 2.6rem; }
+.ask .acts { margin: 0; }
+.ask .box p { margin-bottom: 0.9rem; }
+.ask .code { margin: 0 0 0.9rem; padding: 0.5rem; background: var(--ink); text-align: center; font-size: 2rem; font-weight: 700; letter-spacing: 0.08em; user-select: text; }
+.ask input { display: block; width: 100%; height: 2.9rem; margin: 0 0 0.9rem; padding: 0 0.8rem; background: var(--ink); border-bottom: 0.25rem solid var(--line); outline: 0; font-size: 1.6rem; font-weight: 700;
+  text-align: center; text-transform: uppercase; letter-spacing: 0.08em; user-select: text; }
+.ask input:focus { border-bottom-color: var(--pink); }
+.ask .no { margin: -0.4rem 0 0.9rem; color: var(--bad); font-weight: 700; }
+.row .acts { padding-bottom: 0.2rem; }
+.box .act.go { background: var(--pink); color: var(--ink); }
+.box .act.on.go { background: var(--pink); outline: 0.15rem solid var(--text); }
+.brk { flex-basis: 100%; height: 0; }
+.act { min-height: 2.3rem; padding: 0 1rem; }  /* the answers: big enough for a quick click */

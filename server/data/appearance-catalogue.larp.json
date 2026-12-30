@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "runtime": "larp-1.3.0-scarlett-1.0.2.1",
+  "description": "Observed model keys for this build. Experimental entries require a new owned-character and appearance trial.",
+  "models": {
+    "lucia": {
+      "label": "Lucia",
+      "archetype": "citizen",
+      "support": "experimental",
+      "runtime": {
+        "model_key": "6B13B6B43F959856"
+      }
+    },
+    "jason": {
+      "label": "Jason",
+      "archetype": "citizen",
+      "support": "experimental",
+      "runtime": {
+        "model_key": "FBF1DAE41545B75D"
+      }
+    },
+    "ambient_activewear": {
+      "label": "Activewear pedestrian",
+      "archetype": "citizen",
+      "support": "verified",
+      "runtime": {
+        "model_key": "0323EA959DAF6D5C"
+      }
+    }
+  }
+}

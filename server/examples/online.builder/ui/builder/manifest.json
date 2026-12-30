@@ -1,0 +1,8 @@
+{
+  "id": "builder",
+  "version": "1.0.0",
+  "title": "House builder",
+  "entry": "index.html",
+  "permissions": ["app.call:online.builder.*", "app.events:online.builder.*", "ui.focus"],
+  "sixm": { "kind": "fullscreen", "z": 6, "listed": false }
+}

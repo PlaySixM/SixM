@@ -1,0 +1,10 @@
+[resource]
+id = "test.bulk"
+name = "Bulk inventory (test only)"
+version = "1.0.0"
+description = "tests/ui-limits.ps1: fills an inventory with many long-named items and returns an oversized command result."
+scripts = ["main.lua"]
+permissions = ["gameplay.define", "inventory.read", "inventory.admin", "commands.register"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

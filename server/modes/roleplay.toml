@@ -1,0 +1,173 @@
+# Built-in mode "roleplay": a minimal roleplay base on the gameplay services. Characters chosen at
+# join, jobs with grades and duty, cash and bank with /pay, shops and inventory, apartments, local
+# in-character chat with /me, /do and /ooc, and staff roles. No races, activities or car spawning.
+# Docs: docs/developers/SERVER_MODES.md and docs/developers/ROLEPLAY.md.
+[mode]
+name = "roleplay"
+description = "Roleplay: characters, jobs and duty, money and /pay, shops, apartments, /me /do /ooc chat"
+
+[gameplay]
+require_character_to_move = true
+max_characters = 3
+duplicate_login = "reject"
+appearance_file = "runtime-capabilities.json"  # in every server package
+
+[resources]
+start = ["gameplay.characters", "gameplay.lifecycle", "gameplay.shops", "gameplay.apartments", "online.chat",
+         "roleplay.core", "roleplay.chat", "roleplay.jobs"]
+
+[player_commands]
+allowed = ["characters", "character-create", "character-select", "character-menu", "character-retire",
+           # roleplay.core: money, payments, items
+           "money", "pay", "deposit", "withdraw", "id", "use",
+           # roleplay.chat: local chat and its commands
+           "chat", "me", "do", "ooc", "looc", "whisper", "shout",
+           # roleplay.jobs
+           "job", "jobs", "duty", "hire", "fire", "promote",
+           # gameplay.shops and gameplay.apartments
+           "buy", "inventory", "wear", "apartments", "apartment-buy", "apartment-sell", "apartment-invite", "apartment-enter",
+           # online.chat: the player list (its lobby chat is off in this mode)
+           "player-list", "voice-state", "players"]
+no_session = ["apartments"]
+
+[grants]
+"gameplay.characters" = ["sessions.read", "sessions.manage", "characters.manage", "characters.data", "commands.register"]
+"gameplay.lifecycle" = ["vitals.read", "vitals.manage", "timers"]
+"gameplay.shops" = ["gameplay.define", "shops.buy", "inventory.read", "inventory.manage", "commands.register"]
+"gameplay.apartments" = ["gameplay.define", "property.read", "property.manage", "commands.register"]
+# The player actions (waypoint, teleport, spectate) are off in this mode ([resource_config."online.chat"] below).
+"online.chat" = ["sessions.read", "sixm.ui.send", "sixm.players.status", "commands.register", "world.read", "instances.read",
+                 "vehicles.read", "sixm.players.spectate", "timers", "characters.data"]
+"roleplay.core" = ["sessions.read", "characters.read", "characters.data", "economy.read", "economy.transfer", "economy.admin", "inventory.read", "inventory.manage", "players.notify", "commands.register"]
+"roleplay.chat" = ["sessions.read", "characters.read", "world.read", "instances.read", "sixm.ui.send", "sixm.players.status", "commands.register"]
+"roleplay.jobs" = ["sessions.read", "characters.data", "economy.admin", "sixm.players.status", "sixm.players.permissions", "players.notify", "store", "commands.register"]
+# When [resources] "start+" = ["roleplay.work"] adds it (docs/developers/ROLEPLAY.md).
+"roleplay.work" = ["sessions.read", "sixm.players.control", "sixm.ui.send", "players.notify", "world.read", "instances.read", "vehicles.read",
+                   "vehicles.manage", "vitals.read", "vitals.manage", "economy.read", "economy.transfer", "economy.admin", "store", "timers",
+                   "commands.register"]
+
+# When "start+" adds it (docs/developers/ROLEPLAY.md).
+"roleplay.radio" = ["sixm.voice", "players.notify"]
+
+# Open the creator on first join and the character list on return.
+[resource_config."gameplay.characters"]
+auto_create = false
+auto_select = false
+
+# roleplay.chat owns the chat line; online.chat keeps the player list.
+[resource_config."online.chat"]
+lobby_chat = false
+# No waypoints to, teleports to or spectating of other players: players find each other in character.
+locate_players = false
+teleport_to_players = false
+spectate_players = false
+
+[listing]
+mode = "roleplay"
+tags = ["roleplay"]
+
+[ui]
+profile = "online"
+resources = ["hud", "notifications", "chat", "players", "character", "inventory", "bank"]
+hud_modules = ["vitals", "economy", "needs", "voice", "location"]
+
+[vitals]
+# 0.2.43 (2026-12-18): double the game's base health of 100 (the SixM bodies), as GTA Online players have more
+# than the street. Respawns and teleport heals fill it; regeneration stops at regen_cap_percent of it; the game shows the share.
+max_health = 200
+runtime_respawn = true
+respawn_health = 0
+respawn_clears_armor = true
+
+# Where characters respawn: replace with your own in gameplay.toml ([[vitals.spawn_points]] there replaces this
+# list). Characters without a home join at the points with join = true; without one they join at the marina.
+[[vitals.spawn_points]]
+name = "spawn.default"
+x = -33.074890
+y = 43.542465
+z = 2.792256
+heading = 28.472508
+
+[world]
+start_hour = 9
+start_minute = 0
+time_scale = 1.0
+
+[world.density]
+traffic = 0.8
+pedestrians = 0.8
+
+[world.capabilities]
+clock = true
+density_channels = ["traffic", "pedestrians"]
+weathers = []
+
+[instances]
+default_instance = "world"
+
+[client.nametags]
+show = "staff"          # only operators see name tags; players recognise each other in character
+distance_m = 15
+roles = true
+
+[client.menu]
+sections = ["players", "chat", "voice", "controls", "server_info"]
+
+# Wanted level and police on by default, as everywhere in SixM (2026-12-15). A server whose players are the police
+# turns them off here in its own gameplay.toml.
+[client.world]
+wanted_level = true
+police_dispatch = true
+
+# Crime and combat (server/combat.cpp, docs/DEVELOPER_GAMEPLAY_API.md "Crime and combat"): damage between players on by
+# default, as in the freeroam and online modes. The server decides every hit; the game reports where its player's bullets
+# and swings landed and the wanted level it shows. pvp = false turns fights between players off.
+[combat]
+enabled = true
+pvp = true                  # damage between players
+pvp_protection = true       # 0.2.43: F8 > Online > PvP Protection, each player's own switch (no damage to or from players)
+pvp_protection_default = false  # on for every character when it first joins
+pvp_protection_cooldown_s = 30  # between two changes of a player's switch
+pvp_protection_combat_s = 15    # no switching it on this long after a hit between players (or while wanted)
+firearm_damage = 25         # per hit, before armour (weapons not listed in [combat.weapons]): 8 body hits from full health
+melee_damage = 20           # a punch: 10 to put down a player at full health (200), as a GTA Online fist fight
+firearm_range_m = 150
+melee_range_m = 2.5         # effective reach of a punch (plus at most 1 m for moving players)
+melee_cone_deg = 90         # a punch: the victim in the attacker's front half (closer than 1.5 m: any direction)
+firearm_cone_deg = 100      # on foot, a shot must be within this of the shooter's heading (180: no check)
+hits_per_second = 12        # hit budget per attacker
+victim_damage_per_second = 200  # player damage one victim takes a second, from everyone together (0: no cap)
+spawn_protection_s = 5      # after a respawn: no player damage either way (ends when the player attacks)
+teleport_protection_s = 15  # after any teleport (the join, a respawn, a home, a door, a menu teleport): full health
+                            # and no damage of any kind (ends when the player attacks); 0: off
+teleport_heal_lock_s = 30   # no heal to full within this long of another player's hit (the protection still applies)
+regen = true                # the server regenerates health (the game's own recharge is switched off)
+regen_delay_s = 8           # since the last damage
+regen_per_tick = 4          # health per second (to the cap in 25 s from empty)
+regen_cap_percent = 50      # of the maximum
+respawn_fallback_s = 30     # a dead character nobody respawned is respawned by the server
+respawn_at_home = true      # a character's home counts as a safe point
+wanted_clear_on_death = true
+
+# NPC loot (0.2.42): cash a player picks up from a dead NPC rises in the game's own wallet; the server credits that
+# rise to the character's SixM cash, but only within kill_window_s of an NPC kill of the player's (its game counts
+# them) and pickups_per_kill rises per kill: an ATM, a saved game, a story character switch or one's own dropped
+# cash is not loot. A new body, death, respawn or reconnect starts a new wallet baseline. A rise above
+# max_per_pickup is not loot (trainer money). The hour and day limits count the ledger's npc-loot grants, so a
+# restart does not reset them. require_kill = false: any rise counts (only if the game's kill reading fails).
+[combat.loot]
+enabled = true
+require_kill = true
+kill_window_s = 60
+pickups_per_kill = 1
+max_per_pickup = 2000
+max_per_hour = 10000
+max_per_day = 50000
+
+[combat.wanted]
+share = true                # the occupants of a wanted player's vehicle become wanted too
+vehicle = true
+min_change_ms = 1000
+min_level = 1
+drop = 0
+max_level = 5

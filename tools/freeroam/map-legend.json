@@ -1,0 +1,380 @@
+{
+  "schema": "sixm.map-legend.v2",
+  "about": "The Online tab of the pause map's list. Two game files make it: 'list' (story000.rpf: the tabs, their order and their rows) and 'controller' (data.rpf mapcontroller.zmt: which blips a tab or a row shows, looked up by the tab's or row's id). Both are needed: 0.2.41 changed only the second, so no tab ever asked for it, and it took the icon lists for name labels. Built by tools/freeroam/New-MapLegend.ps1 (Edit-MapList.ps1, Edit-MapLegend.ps1), checked by tests/map-legend.ps1.",
+  "tab": {
+    "id": "SixMOnline",
+    "text": "Online",
+    "flags": "0x0",
+    "icon": "3348291108969305679",
+    "after": "0x1458B7E2",
+    "about": "id: joaat of the name, in both files. text: SixM's own; the module (adapters/larp/map_tab.hpp) gives the game that text in every language, found by the hash of the word. flags 0x0, as the game's own category tabs: listed only while a row under it has an entry (0x2B1B310, 0x2B19020), so without the module or with the server's switch off the list looks like the game's own. icon: the game's Tasks tab, which no list shows. after: Personal."
+  },
+  "list": {
+    "about": "pack/story000/story000.rpf > archive ADB7EB2135E25386 > entry D280E9825FB12112, not enciphered; the game opens it by row, so its name for the loader is <row>-<length>-<SHA-256 of the game's file>-<SHA-256 of ours>: the loader checks all four and otherwise leaves the game's own file alone (tools/freeroam/or-loader-rows.patch).",
+    "archive": "pack/story000/story000.rpf",
+    "nested_hash": "0xADB7EB2135E25386",
+    "entry_hash": "0xD280E9825FB12112",
+    "row": 1,
+    "stock_length": 45584,
+    "stock_sha256": "D330D5E5A74EB349C05C9AA54AC8E7325FD9D7057726BB0668D6C49308A9C13A",
+    "length": 46256,
+    "target_sha256": "CB62ADCF37B119FF2958BB0A8BBD80909EF23E62A7BEE7E6769976314A459C64",
+    "file": "maplist.zmt",
+    "loose_path": "row/1-45584-d330d5e5a74eb349c05c9aa54ac8e7325fd9d7057726bb0668d6c49308a9c13a-cb62adcf37b119ff2958bb0a8bbd80909ef23e62a7bee7e6769976314a459c64.zmt",
+    "fields": {
+      "base": "hash_BBE2D548",
+      "sets": "hash_0C85323B",
+      "nodes": "hash_C0E73C00",
+      "order": "hash_65A3C56B",
+      "subgroups": "hash_3E41095D",
+      "label": "hash_DFF21C67",
+      "style": "hash_51EC0BF8",
+      "condition": "hash_D593BFA8",
+      "attributes": "hash_B740CB41",
+      "sort": "hash_75B2CEA8"
+    },
+    "in_sets": [
+      "0x2F40BA1F",
+      "0xE6050D85"
+    ]
+  },
+  "archive_entry": "data/ui/loose/map/controllers/mapcontroller.zmt",
+  "archive_entry_hash": "0x49AAAE2EBFF92EC2",
+  "loose_path": "platform/data/ui/loose/map/controllers/mapcontroller.zmt",
+  "stock_sha256": "F48606F374C6BFB86FD51556707A8339AE562EFB25AA48DA8269EC37EF713815",
+  "length": 69616,
+  "target_sha256": "1478978F654C322291EF11C17657ECB5BBB140B74DFC0CE862C9059A1428B559",
+  "fields": {
+    "trees": "hash_3936FA16",
+    "roots": "hash_0DC69749",
+    "filter": "hash_19AF2428",
+    "children": "hash_BFBEA94A",
+    "filters": "hash_6C15C522",
+    "styles": "hash_F4E53011",
+    "filter_flag": "hash_42D7CD9D",
+    "icons": "hash_02D93D40"
+  },
+  "contexts": [
+    {
+      "key": "Story000",
+      "layout": "pages",
+      "about": "what a tab shows in Free Roam and the story: the player's own blips plus its groups"
+    },
+    {
+      "key": "0x7A6EB480",
+      "layout": "pages",
+      "about": "the same while the game's condition B7BFECB7 holds (it has Personal only)"
+    },
+    {
+      "key": "0x8309AB98",
+      "layout": "index",
+      "about": "the second look-up: a tab with its groups, and one node per row"
+    }
+  ],
+  "personal_group": {
+    "name": "hash_AB209B55",
+    "filter": "hash_1C2B877D",
+    "about": "Personal_Tab / PersonalTabBlips: the player, waypoint, objectives, personal vehicle"
+  },
+  "kinds": [
+    {
+      "kind": "race",
+      "style": "0xF6D28198",
+      "name_label": "0xB12B5F7A",
+      "icon": "0xF2324A95",
+      "entry": "races"
+    },
+    {
+      "kind": "pool",
+      "style": "0xC277C3A0",
+      "name_label": "0x0EBCF185",
+      "icon": "0xFE35452A",
+      "entry": "pool"
+    },
+    {
+      "kind": "golf",
+      "style": "0x1418C1FF",
+      "name_label": "0xA499347D",
+      "icon": "0x2466D4D8",
+      "entry": "minigolf",
+      "fallback_style": "0x0C19DA63"
+    },
+    {
+      "kind": "mission",
+      "style": "0x7D01D3FB",
+      "name_label": "0x2A3D5DC9",
+      "icon": "0x4DB780E3",
+      "entry": "missions"
+    },
+    {
+      "kind": "player",
+      "style": "0xFAAB68A9",
+      "name_label": "0x448D4E37",
+      "icon": null,
+      "entry": "players"
+    },
+    {
+      "kind": "home",
+      "style": "0xFA79D23F",
+      "name_label": "0x166E0173",
+      "icon": "0x9386A142",
+      "entry": "apartments"
+    },
+    {
+      "kind": "vehicle",
+      "style": "0xD5287ECC",
+      "name_label": "0xD5287ECC",
+      "icon": "0x682549AA",
+      "entry": "vehicle"
+    },
+    {
+      "kind": "home_sale",
+      "style": "0x4DA9EC54",
+      "name_label": "0x71A6013E",
+      "icon": "0x9386A142",
+      "entry": "homes_sale"
+    },
+    {
+      "kind": "car_meet",
+      "style": "0xF4F40F9B",
+      "name_label": "0xF44D1F78",
+      "icon": "0xB74E5B88",
+      "entry": "car_meets"
+    },
+    {
+      "kind": "mission_start",
+      "style": "0x557C9000",
+      "name_label": "0x2A3D5DC9",
+      "icon": "0x4DB780E3",
+      "entry": "missions"
+    },
+    {
+      "kind": "business",
+      "style": "0x7CB769AB",
+      "name_label": "0x09605DCC",
+      "icon": "0xAE62CE46",
+      "entry": "businesses"
+    },
+    {
+      "kind": "business_sale",
+      "style": "0x98867DCF",
+      "name_label": "0x71A6013E",
+      "icon": "0xAE62CE46",
+      "entry": "businesses"
+    },
+    {
+      "kind": "supplier",
+      "style": "0xF722E126",
+      "name_label": "0x1E9157F6",
+      "icon": "0xE33231C4",
+      "entry": "suppliers"
+    },
+    {
+      "kind": "dealer",
+      "style": "0x39BF93AB",
+      "name_label": "0x746143C9",
+      "icon": "0x746143C9",
+      "entry": "dealers"
+    },
+    {
+      "kind": "pawn",
+      "style": "0xD71E648F",
+      "name_label": "0x6A1DF6AB",
+      "icon": "0x6A1DF6AB",
+      "entry": "pawn_shops"
+    },
+    {
+      "kind": "yard",
+      "style": "0xBB9C3CC6",
+      "name_label": "0x5C5E6D89",
+      "icon": "0x5C5E6D89",
+      "entry": "yards"
+    },
+    {
+      "kind": "robbery",
+      "style": "0xFEAACDFB",
+      "name_label": "0x617A44DF",
+      "icon": "0x8A7166BC",
+      "entry": "robberies"
+    },
+    {
+      "kind": "courier",
+      "style": "0x2FB7127B",
+      "name_label": "0xA06DEB4D",
+      "icon": "0x62BCCD78",
+      "entry": "work"
+    },
+    {
+      "kind": "taxi",
+      "style": "0xAD487746",
+      "name_label": "0xB937A2EF",
+      "icon": "0xB937A2EF",
+      "entry": "work"
+    }
+  ],
+  "entries": [
+    {
+      "id": "races",
+      "group": "SixMOnlineRaces",
+      "text": "Races",
+      "label": "0xB12B5F7A",
+      "own_text": false,
+      "kinds": [
+        "race"
+      ]
+    },
+    {
+      "id": "pool",
+      "group": "SixMOnlinePool",
+      "text": "Pool",
+      "label": "0x0EBCF185",
+      "own_text": false,
+      "kinds": [
+        "pool"
+      ]
+    },
+    {
+      "id": "minigolf",
+      "group": "SixMOnlineMinigolf",
+      "text": "Mini Golf",
+      "label": "0xA499347D",
+      "own_text": false,
+      "kinds": [
+        "golf"
+      ]
+    },
+    {
+      "id": "car_meets",
+      "group": "SixMOnlineCarMeets",
+      "text": "Car Meet",
+      "label": "0xF44D1F78",
+      "own_text": false,
+      "kinds": [
+        "car_meet"
+      ]
+    },
+    {
+      "id": "missions",
+      "group": "SixMOnlineMissions",
+      "text": "Missions",
+      "label": "",
+      "own_text": true,
+      "kinds": [
+        "mission",
+        "mission_start"
+      ]
+    },
+    {
+      "id": "work",
+      "group": "SixMOnlineWork",
+      "text": "Jobs",
+      "label": "",
+      "own_text": true,
+      "kinds": [
+        "courier",
+        "taxi"
+      ]
+    },
+    {
+      "id": "businesses",
+      "group": "SixMOnlineBusinesses",
+      "text": "Businesses",
+      "label": "",
+      "own_text": true,
+      "kinds": [
+        "business",
+        "business_sale"
+      ]
+    },
+    {
+      "id": "suppliers",
+      "group": "SixMOnlineSuppliers",
+      "text": "Stash House",
+      "label": "0x1E9157F6",
+      "own_text": false,
+      "kinds": [
+        "supplier"
+      ]
+    },
+    {
+      "id": "dealers",
+      "group": "SixMOnlineDealers",
+      "text": "Narcotics",
+      "label": "0x746143C9",
+      "own_text": false,
+      "kinds": [
+        "dealer"
+      ]
+    },
+    {
+      "id": "pawn_shops",
+      "group": "SixMOnlinePawnShops",
+      "text": "Pawn Shop",
+      "label": "0x6A1DF6AB",
+      "own_text": false,
+      "kinds": [
+        "pawn"
+      ]
+    },
+    {
+      "id": "yards",
+      "group": "SixMOnlineYards",
+      "text": "Scrapyard",
+      "label": "0x5C5E6D89",
+      "own_text": false,
+      "kinds": [
+        "yard"
+      ]
+    },
+    {
+      "id": "robberies",
+      "group": "SixMOnlineRobberies",
+      "text": "Robbery",
+      "label": "0x617A44DF",
+      "own_text": false,
+      "kinds": [
+        "robbery"
+      ]
+    },
+    {
+      "id": "players",
+      "group": "SixMOnlinePlayers",
+      "text": "Player",
+      "label": "0x448D4E37",
+      "own_text": false,
+      "kinds": [
+        "player"
+      ]
+    },
+    {
+      "id": "apartments",
+      "group": "SixMOnlineApartments",
+      "text": "Apartment",
+      "label": "0x166E0173",
+      "own_text": false,
+      "kinds": [
+        "home"
+      ]
+    },
+    {
+      "id": "homes_sale",
+      "group": "SixMOnlineHomesSale",
+      "text": "Homes for sale",
+      "label": "",
+      "own_text": true,
+      "kinds": [
+        "home_sale"
+      ]
+    },
+    {
+      "id": "vehicle",
+      "group": "SixMOnlineVehicle",
+      "text": "Personal Vehicle",
+      "label": "0xD5287ECC",
+      "own_text": false,
+      "kinds": [
+        "vehicle"
+      ]
+    }
+  ]
+}

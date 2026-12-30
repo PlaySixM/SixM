@@ -1,0 +1,14 @@
+{
+ "name": "a second floor without walls is no floor; porch and stairs live on the first only", "w": 8, "h": 8, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 0, 0, 4, 0 ],
+     [ 0, 4, 4, 4 ],
+     [ 0, 0, 0, 4 ],
+     [ 4, 0, 4, 4 ] ], "openings": [
+     { "x": 1, "y": 0, "d": "h", "k": "door.front", "flip": 0 } ], "closets": [], "porch": [], "stairs": [], "rooms": [] },
+   { "walls": [], "openings": [], "closets": [], "porch": [
+     [ 0, 0, 2, 2 ] ], "stairs": [], "rooms": [] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[0,0,0,4],[0,0,4,0],[0,4,4,4],[4,0,4,4]],\"openings\":[{\"x\":1,\"y\":0,\"d\":\"h\",\"k\":\"door.front\",\"flip\":0}],\"closets\":[],\"porch\":[],\"stairs\":[],\"rooms\":[]}],\"outside_items\":[]}", "pieces": 201, "rooms": [
+  [
+   { "x": 0, "y": 0, "cells": 16 } ] ], "issues": []
+}

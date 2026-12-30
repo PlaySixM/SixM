@@ -1,0 +1,16 @@
+{ "name": "preset: Garage", "w": 12, "h": 10, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 4, 3, 4, 7 ],
+     [ 4, 3, 8, 3 ],
+     [ 4, 7, 8, 7 ],
+     [ 8, 3, 8, 7 ] ], "openings": [
+     { "x": 5, "y": 3, "d": "h", "k": "door.garage", "flip": 0 },
+     { "x": 5, "y": 7, "d": "h", "k": "window.small", "flip": 0 },
+     { "x": 6, "y": 3, "d": "h", "k": "door.garage", "flip": 0 },
+     { "x": 6, "y": 7, "d": "h", "k": "window.small", "flip": 0 },
+     { "x": 8, "y": 5, "d": "v", "k": "door.single", "flip": 0 } ], "closets": [], "porch": [], "stairs": [], "rooms": [
+     { "x": 4, "y": 3, "walls": "concrete", "floor": "concrete" } ] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[4,3,4,7],[4,3,8,3],[4,7,8,7],[8,3,8,7]],\"openings\":[{\"x\":5,\"y\":3,\"d\":\"h\",\"k\":\"door.garage\",\"flip\":0},{\"x\":5,\"y\":7,\"d\":\"h\",\"k\":\"window.small\",\"flip\":0},{\"x\":6,\"y\":3,\"d\":\"h\",\"k\":\"door.garage\",\"flip\":0},{\"x\":6,\"y\":7,\"d\":\"h\",\"k\":\"window.small\",\"flip\":0},{\"x\":8,\"y\":5,\"d\":\"v\",\"k\":\"door.single\",\"flip\":0}],\"closets\":[],\"porch\":[],\"stairs\":[],\"rooms\":[{\"x\":4,\"y\":3,\"walls\":\"concrete\",\"floor\":\"concrete\"}]}],\"outside_items\":[]}", "pieces": 229, "rooms": [
+  [
+   { "x": 4, "y": 3, "cells": 16 } ] ], "issues": []
+}

@@ -1,0 +1,18 @@
+{
+ "name": "three rooms, one without a door, no way in", "w": 10, "h": 8, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 0, 0, 9, 0 ],
+     [ 0, 4, 9, 4 ],
+     [ 0, 0, 0, 4 ],
+     [ 9, 0, 9, 4 ],
+     [ 3, 0, 3, 4 ],
+     [ 6, 0, 6, 4 ] ], "openings": [
+     { "x": 3, "y": 1, "d": "v", "k": "door.single", "flip": 0 } ], "closets": [], "porch": [], "stairs": [], "rooms": [] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[0,0,0,4],[0,0,9,0],[0,4,9,4],[3,0,3,4],[6,0,6,4],[9,0,9,4]],\"openings\":[{\"x\":3,\"y\":1,\"d\":\"v\",\"k\":\"door.single\",\"flip\":0}],\"closets\":[],\"porch\":[],\"stairs\":[],\"rooms\":[]}],\"outside_items\":[]}", "pieces": 397, "rooms": [
+  [
+   { "x": 0, "y": 0, "cells": 12 },
+   { "x": 3, "y": 0, "cells": 12 },
+   { "x": 6, "y": 0, "cells": 12 } ] ], "issues": [
+  { "code": "no_way_in", "level": 0, "x": 0, "y": 0 },
+  { "code": "room_no_door", "level": 0, "x": 6, "y": 0 } ]
+}

@@ -1,0 +1,11 @@
+[resource]
+id = "sandbox.freeroam"
+name = "Server-authorised sandbox actions (example)"
+version = "1.0.0"
+description = "Health and armour restoration, invincibility, regeneration and sandbox cash, decided and applied by the server for the players the operator allows."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sessions.read", "vitals.read", "vitals.manage", "economy.read", "economy.admin", "world.read", "timers", "commands.register"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

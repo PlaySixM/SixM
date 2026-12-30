@@ -1,0 +1,10 @@
+# online.bank: staff money. /money-give <player> <amount> [cash|bank] [reason], /money-take ... (chat or console).
+currency = "USD"
+staff_roles = ["owner"]          # operator roles that may give and take money (add "admin" to let admins)
+permission = "sixm.money"        # or any player whose server roles hold this permission (server.toml [[roles]])
+max_amount = 10000000            # dollars in one command; the server's own limit is $10,000,000 per transaction
+
+# Welcome money: every character gets this many dollars in cash once per round, on its first join in that round (new
+# players on their first join, existing players on their first join after the round starts). 0 turns it off.
+welcome_cash = 100000
+welcome_round = "0.2.43"

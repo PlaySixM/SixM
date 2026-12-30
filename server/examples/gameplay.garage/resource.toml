@@ -1,0 +1,11 @@
+[resource]
+id = "gameplay.garage"
+name = "Garage (reference)"
+version = "1.0.0"
+description = "Players list their vehicles, take one out in front of them, park it and lock it."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["vehicles.read", "vehicles.manage", "vehicles.admin", "world.read", "instances.read", "commands.register"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

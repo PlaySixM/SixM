@@ -1,0 +1,53 @@
+{
+  "format": "sixm-character-appearance/1",
+  "description": "SixM server side of character appearance (C011): configuration, the notices clients receive, the example resources and what is verified. Lua functions, events and reasons: msix-appearance-c011.json. Human guide: CHARACTER_APPEARANCE.md.",
+  "requires": {"msix_gameplay": ">= 0.4.0", "configure_log": "SixM gameplay: msix_gameplay 0.4.x, capabilities ON"},
+  "configuration": {
+    "section": "[character_appearance] in gameplay.toml",
+    "keys": {
+      "catalogue_file": "path of the runtime's catalogue (JSON, schemas/appearance-catalogue.v1.schema.json), relative to gameplay.toml; or an inline catalogue table",
+      "max_previews": "integer 1-100000, default 256",
+      "preview_idle_s": "integer 1-86400, default 600"
+    },
+    "without_catalogue": "msix.appearance functions report unsupported; characters keep schema 1 documents ([appearance])",
+    "per_server_characters": "[gameplay] server_id separates characters of the same account between servers; max_characters is per account and server"
+  },
+  "notices": {
+    "envelope": "{\"t\":\"event\",\"name\":NAME,\"data\":DATA,\"script\":false}, at most 4096 bytes",
+    "parts": "A document that does not fit is sent as `parts` notices with the same header and revision. Part 1 carries every field of the document except parameters, items and traits; every part carries schema, model and a share of those three maps. Merge the maps of parts 1..parts. A single entry that cannot fit arrives as NAME.too_large with empty data.",
+    "player.appearance": {
+      "to": "the character's own session",
+      "when": ["character activation (login, reconnect, switch)", "every stored change"],
+      "data": {"character_id": "string", "revision": "integer", "schema": "1 | 2", "valid": "boolean", "catalogue": "etag (16 hex) or ''", "part": "integer >= 1", "parts": "integer >= 1", "appearance": "resolved schema 2 document with traits, or the schema 1 document"}
+    },
+    "peer.appearance": {
+      "to": "every session whose replication view contains the character (same instance)",
+      "when": ["the peer enters view", "its replica is recreated (entity or generation changes)", "its appearance changes"],
+      "data": {"session": "the peer's session id (string)", "entity": "decimal string", "generation": "decimal string", "selection": "server character activation sequence", "revision": "integer", "catalogue": "etag or ''", "part": "integer", "parts": "integer", "appearance": "resolved schema 2 document WITHOUT traits, or the schema 1 document"}
+    },
+    "appearance.preview": {
+      "to": "the preview's owner only",
+      "active": {"preview_id": "string", "character_id": "string ('' for a draft)", "state": "active", "base_revision": "integer", "revision": "integer (the preview's change counter)", "view": "{camera?, heading?, lighting?}", "catalogue": "etag", "part": "integer", "parts": "integer", "appearance": "resolved document"},
+      "ended": {"preview_id": "string", "character_id": "string", "state": "ended", "reason": "committed | cancelled | replaced | owner-left | expired | a host reason", "revision": "integer (committed only)"}
+    }
+  },
+  "privacy": ["previews reach only their owner", "roleplay traits reach only the character's own session", "no one receives their own peer.appearance", "players in other instances receive no peer.appearance"],
+  "example_resources": {
+    "location": "server/examples/appearance.* (copy into resources/ to enable; grants and player commands are in the shipped gameplay.toml)",
+    "appearance.creator": {"commands": ["look-new <model>", "look-edit", "look-set <parameter> <value>", "look-wear <slot> <item|none> [variant]", "look-preset <preset|none>", "look-trait <trait> <value>", "look-view <camera> [heading]", "look-save [name]", "look-cancel"], "permissions": ["appearance.read", "appearance.manage", "sessions.read", "sessions.manage", "commands.register"]},
+    "appearance.clothing_store": {"commands": ["clothes <slot>", "buy-clothes <item> [variant]"], "permissions": ["appearance.read", "appearance.manage", "economy.read", "economy.admin", "commands.register"]},
+    "appearance.barber": {"commands": ["haircut <item>", "hair-color <colour> [highlight]", "beard <item|none>"], "permissions": ["appearance.read", "appearance.manage", "economy.read", "economy.admin", "commands.register"]},
+    "appearance.wardrobe": {"commands": ["outfits", "outfit-save <name>", "outfit-wear <name>", "outfit-delete <name>"], "permissions": ["appearance.read", "appearance.manage", "characters.read", "characters.manage", "commands.register"]},
+    "appearance.uniforms": {"commands": ["uniform on|off"], "permissions": ["appearance.read", "appearance.manage", "appearance.admin", "characters.read", "characters.manage", "commands.register"]}
+  },
+  "larp_catalogue": {"file":"server/data/appearance-catalogue.larp.json","etag":"54e01479f2ab88a3","models":{"lucia":"experimental remote model","ambient_activewear":"previously visible remote base model"},"outfit_slots":[],"creator_methods":["characters.appearance_models","characters.appearance_get","characters.appearance_save"],"ui_schema":"sdk/ui/character/methods.json","typescript":"sdk/ui/sixm-game.d.ts"},
+  "demo_catalogue": {"path": "server/examples/appearance-catalogue.demo.json", "support": "synthetic: tests and development only"},
+  "status": {
+    "implemented_and_live_verified": ["Prior trial: activewear base character visible", "Prior local pair: Lucia model and streaming observed on both hosts"],
+    "implemented_and_automatically_tested": ["catalogue and capability discovery", "per-model parameters, ranges and defaults", "items by slot with variants and tints", "conflicts", "restricted items and entitlements", "validation reasons", "revisions and persistence", "outfits", "previews", "multiple characters per account and server", "restoration on login and after restart", "owner and peer notices, privacy, parts", "schema 1 migration", "example resources"],
+    "experimental": ["Rendering a persisted model selection on a ticket-owned remote character", "Live visual continuity after reconnect"],
+    "unsupported_on_reviewed_runtime": ["GTA V-style facial morph and head blend values"],
+    "planned": ["runtime-drawn preview views", "a qualified Larp catalogue with per-item runtime keys", "outfit application on reconstructed remote replicas (typed appearance task)"]
+  },
+  "tests": {"msix": "tests/appearance_tests.cpp (ctest -R ^appearance\\.)", "sixm": "tests/gameplay-appearance.ps1 (ctest -R gameplay-appearance)"}
+}

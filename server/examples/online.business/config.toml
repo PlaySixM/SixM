@@ -1,0 +1,72 @@
+# online.business: places to own (main.lua). docs/SIXM_ONLINE.md "Businesses".
+
+enabled = true
+city_resources = ["online.city"]   # may show and act for a player (the city page)
+currency = "USD"
+map_blips = true           # every business on the map: your own and the ones for sale
+
+active_s = 180             # a minute counts only if the owner moved within this time ...
+active_move_m = 20         # ... at least this far
+safe_minutes = 60          # the safe holds this many minutes at the stocked rate; then nothing is added
+stock_minutes = 60         # a supply run fills the stock for this many minutes of play
+restock_below = 45         # a new run is possible when fewer minutes than this are left
+sell_back_percent = 60     # of what was paid
+daily_collect = 60000      # dollars an account can take out of its safes per UTC day; the rest stays in the safe
+flush_s = 300              # what was earned is written this often, and when the owner leaves
+
+stop_radius_m = 15         # collecting and loading: this near ...
+stop_s = 3                 # ... for this long ...
+wait_s = 10                # ... or this long where the game shows "Load supplies" / "Unload" and nobody presses it
+stop_mps = 1.0             # ... slower than this
+auto_collect_min = 100     # games without press-E prompts: the safe is emptied by itself when you stop there with at least this in it
+run_timeout_s = 1200       # a supply run not finished in this time is over
+out_of_car_s = 60          # out of the driver's seat this long ends the run
+away_s = 180               # a lost connection keeps the run this long, and leaves as long to get back into a vehicle
+min_progress = 0.8         # of the straight line back, driven
+
+# Every place is a road spot from the taxi's list, 40-52 m from a shop the game names there (vi-data locations.json).
+# Not seen in the game yet. base / stocked: dollars per minute of play.
+# shop: that shop's point in locations.json.
+#
+# Where the prompt is. Look in the shop in the game first, then use one of these:
+#   prompt_at = {x, y, z, radius}   The game has its own clerk there. The prompt is at this point on the customers' side of the
+#                                   counter (radius 1 to 15 m, 2.5 if left out); the server puts nobody there.
+#   clerk = {x, y, z, heading}      The shop is open but empty. The server puts a person (model) there, who has the prompt. It
+#                                   needs a [[population.sites]] "biz_<id>" in gameplay.toml. For the numbers stand on the spot
+#                                   and use the server console: "script business-spot <session> <id>" prints the line.
+#   neither                         The shop is closed or has no inside. The prompt is at the place itself (at, stop_radius_m).
+# Never clerk where the game has one: the two push each other away. With both set, prompt_at counts.
+[[businesses]]
+id = "down-time-cafe"
+name = "Down Time Cafe"
+kind = "Cafe"
+price = 45000
+base = 25
+stocked = 60
+at = {x = -817.5, y = -195.5, z = 2.1}
+shop = {x = -813.23, y = -245.41, z = 3.71}
+prompt_at = {x = -816.0, y = -242.6, z = 2.93, radius = 2.2}   # the game's own clerk is behind the counter
+suppliers = [{x = -153.5, y = -155.7, z = 2.1}, {x = -384.8, y = 346.5, z = 2.3}, {x = -650.1, y = -834.2, z = 2.7}]
+
+[[businesses]]
+id = "washed-ashore"
+name = "Washed Ashore"
+kind = "Laundry"
+price = 95000
+base = 50
+stocked = 110
+at = {x = -232.9, y = -112.1, z = 2.2}
+shop = {x = -213.62, y = -68.58, z = 4.21}
+clerk = {x = -213.62, y = -70.00, z = 3.30, heading = 180}  # on the pavement before the window
+model = "s_f_x_aa_clothingshoplow_00"
+suppliers = [{x = -614.4, y = -606.0, z = 2.4}, {x = -991.6, y = -207.8, z = 2.4}, {x = -411.8, y = 500.4, z = 2.5}]
+
+[[businesses]]
+id = "spin-itch"   # nobody stands here: the building is closed and its floor is not solid, so the prompt is at the street
+name = "Spin-itch!"
+kind = "Shop"
+price = 220000
+base = 95
+stocked = 220
+at = {x = -694.3, y = -494.9, z = 3.6}
+suppliers = [{x = -345.9, y = 225.9, z = 2.6}, {x = -827.4, y = -1280.0, z = 4.9}, {x = -106.0, y = -161.9, z = 2.1}]

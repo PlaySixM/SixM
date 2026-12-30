@@ -1,0 +1,13 @@
+[resource]
+id = "online.street"
+name = "SixM Online street races"
+version = "1.5.1"
+description = "Street challenges between two drivers in free roam: challenge the car next to you, race to a finish on a road both of you can see, judged from the server's own poses. Finishes are road spots players drive on this server."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sessions.read", "instances.read", "world.read", "vehicles.read", "sixm.npcs", "store", "sixm.ui.send", "sixm.interact", "commands.register", "timers"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"
+"online.activities" = "^1.4"  # a player in a race, mission, pool match or other activity is not offered a street race
+"online.progression" = "^1.0"  # bets need a rank (min_rank)

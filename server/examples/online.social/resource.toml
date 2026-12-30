@@ -1,0 +1,8 @@
+[resource]
+id = "online.social"
+name = "SixM Online social"
+version = "1.1.0"
+description = "Name tags above other players, the other players on the map, and emotes (dancing, smoking, drinking) that everyone nearby sees."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["world.read", "sessions.read", "vehicles.read", "instances.read", "sixm.ui.send", "commands.register", "ui.methods", "timers"]

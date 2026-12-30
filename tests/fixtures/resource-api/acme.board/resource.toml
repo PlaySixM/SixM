@@ -1,0 +1,7 @@
+[resource]
+id = "acme.board"
+name = "Message board (test only)"
+version = "1.0.0"
+description = "tests/resource-api.ps1: UI methods, UI events and the store, as a community resource would use them."
+scripts = ["main.lua"]
+permissions = ["ui.methods", "ui.events", "store", "commands.register"]

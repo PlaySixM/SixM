@@ -1,0 +1,17 @@
+[resource]
+id = "online.robberies"
+name = "SixM Online shared robberies"
+version = "0.3.4"
+description = "The game's own robberies (stores, gas stations, liquor and jewellery stores, banks) made shared: one robbery per place, the crew inside, stars for everyone inside, the take from the crew's games split server-side with caps. Places are learned from the game's own robbery sites (no setup). Off by default (config enabled = false)."
+scripts = ["main.lua"]
+config = "config.toml"
+# economy.admin pays the crew's shares (msix.economy.grant, one request key per robbery and character); on an official
+# realm online.progression refuses it unless its currency_resources lists online.robberies. sixm.npcs: a place's shared
+# clerks (feature/shared-police); sixm.wanted: msix.combat.raise_wanted, the stars of everyone inside; vitals.read:
+# a crew member is paid only alive (msix.players.vitals).
+permissions = ["economy.read", "economy.admin", "sessions.read", "instances.read", "world.read", "vehicles.read", "store", "sixm.ui.send", "commands.register", "timers", "sixm.npcs", "sixm.wanted", "sixm.players.status", "sixm.cash.claim", "sixm.players.wallet", "sixm.robbery_world", "vitals.read"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"
+"online.activities" = "^1.4"   # activity_of: nobody joins a robbery crew from inside a race or mission
+"online.progression" = "^1.0"  # RP (grant_sources lists online.robberies)

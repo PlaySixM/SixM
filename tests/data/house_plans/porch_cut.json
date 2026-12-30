@@ -1,0 +1,16 @@
+{
+ "name": "a porch of overlapping rectangles is cut in one way", "w": 10, "h": 10, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 2, 2, 6, 2 ],
+     [ 2, 6, 6, 6 ],
+     [ 2, 2, 2, 6 ],
+     [ 6, 2, 6, 6 ] ], "openings": [
+     { "x": 3, "y": 2, "d": "h", "k": "door.front", "flip": 0 } ], "closets": [], "porch": [
+     [ 1, 0, 3, 2 ],
+     [ 0, 1, 2, 4 ],
+     [ 3, 1, 4, 1 ],
+     [ 6, 1, 1, 3 ] ], "stairs": [], "rooms": [] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[2,2,2,6],[2,2,6,2],[2,6,6,6],[6,2,6,6]],\"openings\":[{\"x\":3,\"y\":2,\"d\":\"h\",\"k\":\"door.front\",\"flip\":0}],\"closets\":[],\"porch\":[[1,0,3,2],[0,1,1,4],[4,1,3,1],[1,2,1,3],[6,2,1,2]],\"stairs\":[],\"rooms\":[]}],\"outside_items\":[]}", "pieces": 387, "rooms": [
+  [
+   { "x": 2, "y": 2, "cells": 16 } ] ], "issues": []
+}

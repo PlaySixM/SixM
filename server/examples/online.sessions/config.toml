@@ -1,0 +1,4 @@
+# How long an invitation to an invite-only session stays valid.
+invite_ttl_s = 300
+# At most this many open invitations per host.
+max_invites = 16

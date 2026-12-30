@@ -1,0 +1,214 @@
+# online.jobs.courier: parcels in your own vehicle (main.lua). docs/SIXM_ONLINE.md "Courier job".
+# Every place is a road spot where cars were driven (the taxi's list, tools/data/street-finishes.py). Not seen as a
+# courier's stops in the game yet.
+
+enabled = true
+city_resources = ["online.city"]   # may start and stop the job for a player (the city page)
+
+tick_ms = 200
+max_gap_ms = 1500
+stop_radius_m = 25         # the depot and each address: stop within this ...
+stop_s = 3                 # ... for this long
+wait_s = 10                # ... or this long where the game shows "Take parcels" / "Deliver" and nobody presses it
+on_foot_s = 120            # out of the vehicle at a stop: this long to press there (elsewhere out_of_car_s)
+stop_mps = 1.0             # ... slower than this
+parcels = 5                # per run
+depot_m = 250              # the depot is about this far from where you start
+leg_m = 550                # from one address to the next, about
+min_leg_m = 250            # ... at least (straight line)
+out_of_car_s = 30          # out of the driver's seat this long ends the run (what you delivered is paid)
+away_s = 180               # a lost connection keeps the run this long, and leaves as long to get back into a vehicle
+leg_timeout_s = 600        # an address not reached in this time ends the run
+cooldown_s = 30            # between two runs
+min_progress = 0.9         # the drive's net approach to the address must cover this share of the straight line
+
+# Pay (dollars), per parcel: base + one per per_m metres of the straight line, + on_time inside the time budget
+# (distance x 1.4 / pace_mps + grace_s). all_on_time once, with the last parcel, when every one was on time.
+base = 45
+per_m = 8
+on_time = 25
+all_on_time = 100
+pace_mps = 12
+grace_s = 40
+rp_per_parcel = 8
+hourly_cap = 10000         # dollars per account per hour (parcels create money) ...
+daily_cap = 50000          # ... and per UTC day
+
+[speed]
+vehicle_max_mps = 90.0
+vehicle_tolerance = 1.2
+slack_m = 3.0
+
+# Road spots (generated: tools/data/street-finishes.py, the same as online.jobs.taxi's).
+[[spots]]
+x = -2345.8
+y = -5520.5
+z = 6.4
+[[spots]]
+x = -827.4
+y = -1280.0
+z = 4.9
+[[spots]]
+x = -802.5
+y = -986.7
+z = 1.9
+[[spots]]
+x = -650.1
+y = -834.2
+z = 2.7
+[[spots]]
+x = -788.2
+y = -826.2
+z = 3.3
+[[spots]]
+x = -559.2
+y = -792.0
+z = 2.8
+[[spots]]
+x = -755.9
+y = -688.3
+z = 9.7
+[[spots]]
+x = -534.3
+y = -619.0
+z = 2.4
+[[spots]]
+x = -614.4
+y = -606.0
+z = 2.4
+[[spots]]
+x = -523.8
+y = -521.2
+z = 2.7
+[[spots]]
+x = -694.3
+y = -494.9
+z = 3.6
+[[spots]]
+x = -378.0
+y = -459.1
+z = 1.7
+[[spots]]
+x = -451.8
+y = -433.6
+z = 2.2
+[[spots]]
+x = -693.1
+y = -372.0
+z = 2.2
+[[spots]]
+x = -416.1
+y = -361.4
+z = 2.2
+[[spots]]
+x = -671.1
+y = -228.3
+z = 2.9
+[[spots]]
+x = -374.8
+y = -225.6
+z = 2.1
+[[spots]]
+x = -1070.2
+y = -208.0
+z = 3.9
+[[spots]]
+x = -991.6
+y = -207.8
+z = 2.4
+[[spots]]
+x = -540.5
+y = -201.6
+z = 3.2
+[[spots]]
+x = -817.5
+y = -195.5
+z = 2.1
+[[spots]]
+x = -106.0
+y = -161.9
+z = 2.1
+[[spots]]
+x = -153.5
+y = -155.7
+z = 2.1
+[[spots]]
+x = -491.3
+y = -123.8
+z = 2.7
+[[spots]]
+x = -232.9
+y = -112.1
+z = 2.2
+[[spots]]
+x = -385.0
+y = -79.0
+z = 1.8
+[[spots]]
+x = -74.9
+y = -75.0
+z = 2.2
+[[spots]]
+x = 1.5
+y = 44.8
+z = 2.3
+[[spots]]
+x = -47.0
+y = 52.5
+z = 2.4
+[[spots]]
+x = -361.2
+y = 69.6
+z = 2.5
+[[spots]]
+x = -345.9
+y = 225.9
+z = 2.6
+[[spots]]
+x = -451.1
+y = 230.8
+z = 2.3
+[[spots]]
+x = -223.2
+y = 338.3
+z = 2.1
+[[spots]]
+x = -384.8
+y = 346.5
+z = 2.3
+[[spots]]
+x = -450.1
+y = 407.7
+z = 2.0
+[[spots]]
+x = -411.8
+y = 500.4
+z = 2.5
+[[spots]]
+x = -430.6
+y = 682.8
+z = 2.3
+[[spots]]
+x = -500.9
+y = 852.3
+z = 2.4
+[[spots]]
+x = -405.4
+y = 855.8
+z = 2.2
+[[spots]]
+x = -266.9
+y = 895.5
+z = 6.5
+[[spots]]
+x = -260.4
+y = 964.6
+z = 4.6
+[[spots]]
+x = -343.9
+y = 971.1
+z = 1.6
+[[spots]]
+x = -539.2
+y = 975.0
+z = 2.7

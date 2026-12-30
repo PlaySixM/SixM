@@ -1,0 +1,6 @@
+currency = "USD"
+account_kind = "bank"
+# model id = price in cents. Only catalogue models are sold; a restricted one also needs the
+# buyer's entitlement, which the vehicle service checks before anything is charged back.
+[prices]
+"sedan.basic" = 2500000

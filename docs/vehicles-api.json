@@ -1,0 +1,126 @@
+{
+  "format": "sixm-vehicles/1",
+  "description": "SixM networked vehicles (C013): wire extensions, authority rules, configuration, notices, player commands, example resources, the runtime adapter contract and what is verified. Lua functions, events and reasons: msix-capabilities-c013.json. Human guide: VEHICLES.md.",
+  "requires": {"msix_gameplay": ">= 0.5.0", "configure_log": "SixM gameplay: msix_gameplay 0.5.x, capabilities ON", "protocol": "1.2"},
+  "status": {
+    "verified_in_game": ["model key of asset 'ganado' = 0x65A46D35B8A9CFAD (C008 readback)"],
+    "automatically_tested": ["records, ownership, keys, locks, plates, spawn generations (C009)", "vehicle entities: identity, model key, spawn generation, interest, instances",
+                             "driver authority, control grants, hand-over, refusal and correction", "position, elevation, pitch, roll, velocity, yaw rate",
+                             "Hermite interpolation, bounded dead reckoning, slewed render clock", "occupants ride with the vehicle",
+                             "damage health (decrease-only), wrecks", "temporary and bound spawns, idle and owner-left cleanup", "restricted models and entitlements",
+                             "model readback against the catalogue", "clients without vehicle support"],
+    "stand_in_only": ["mock adapter circuit driving and engine wear (tests the wire, not a game)"],
+    "requires_in_game_validation": ["v0.2.18 ticket-owned Larp vehicle creation, position, seats, handover and retirement across two game clients"],
+    "unsupported": [ "entry/exit animations, doors", "colours, liveries, mods"],
+    "planned": ["vehicle appearance once a runtime publishes it", "trailers and towing", "collision authority between driven vehicles", "ambient traffic"]
+  },
+  "protocol": {
+    "capability": {"bit": 64, "name": "vehicleCapability", "needs": ["spatialCapability (4)", "gameplayCapability (2)"], "granted_when": "the server has a gameplay vehicle service"},
+    "units": "metres, degrees, metres per second, degrees per second; server frame, heading clockwise from +Y",
+    "tags": {
+      "5": {"on": {"enter": 24, "pose": 24, "intent": 40},
+            "enter_pose": ["pitch f32", "roll f32", "vx f32", "vy f32", "vz f32", "yaw_rate f32"],
+            "intent": ["x f32", "y f32", "z f32", "heading f32", "pitch f32", "roll f32", "vx f32", "vy f32", "vz f32", "yaw_rate f32"],
+            "limits": "|pitch|,|roll| <= 180; |yaw_rate| <= 720; speed <= 1000; finite; intent position |x|,|y|,|z| < 1e7, |heading| <= 360"},
+      "6": {"on": {"enter": 16}, "fields": ["model_key u64 (0: no asset)", "spawn_generation u64 (never 0)"], "needs": "tag 5"},
+      "7": {"on": {"enter": 8, "pose": 8}, "fields": ["control_grant u64 (never 0)"], "needs": "tag 5", "to": "only the session that controls the vehicle"}
+    },
+    "records": {
+      "enter": "vehicle enters a viewer's scope: entity, visibility generation, tick, x/y/heading, z (spatial tag), tags 5 and 6, tag 7 for the controller",
+      "pose": "a changed transform (with the world snapshots), a control change (at once) or a heartbeat (every 20 ticks)",
+      "leaveScope": "out of range (beyond 1.1 x stream_radius_m) or another instance",
+      "destroy": "despawned, destroyed, removed or respawned (a respawn is a new entity)",
+      "intent": "a driver sample: entity = vehicle, grant = control grant, rising sequence, non-falling stamp, spatial tag, tag 5 (40 bytes), base motion zero"
+    },
+    "not_in_baseline": "vehicle Enter records follow once the session is active",
+    "refusals": "malformed tags close the connection; a sample from a non-controller, an old grant or an old sequence is dropped and counted; a sample refused by the vehicle service sets teleport on the controller's next pose"
+  },
+  "authority": {
+    "controller": "the session in seat 0 whose client negotiated vehicleCapability",
+    "grant": "issued on every controller change, never reused, sent only to the controller",
+    "server_checks": ["controller and grant", "sequence and stamp", "zero base motion", "seat 0, spawn generation, same instance (vehicle service)", "finite pose and motion within the wire bounds (|velocity| <= 1000 m/s)", "no speed check (0.2.41.6): a jump is taken as a relocation (vehicle_relocated) and viewers get the pose as a teleport"],
+    "no_controller": "the vehicle keeps its last accepted position, at rest",
+    "occupants": "every seated session's avatar is placed at the vehicle (except a driver without vehicle support, whose avatar drives track_driver_pose); occupants always see their vehicle"
+  },
+  "configuration": {
+    "section": "[vehicles] in gameplay.toml",
+    "keys": {
+      "catalogue_file": "JSON catalogue path, or [vehicles.catalogue.models]",
+      "max_per_owner": "1-10000, default 10 (temporary vehicles do not count)",
+      "max_spawned": "1-100000, default 256",
+      "max_keys": "0-256, default 16",
+      "max_condition": "default 1000",
+      "stream_radius_m": "1-100000, default 400 (also the entity enter radius; leave at 1.1x)",
+      "stream_hz": "1-30, default 4 (vehicle.state notices)",
+      "owner_grace_s": "0-86400, default 60",
+      "max_entitlements": "0-10000, default 256",
+      "track_driver_pose": "boolean, default false (older clients only)",
+      "driver_wrecks": "boolean, default false: accept `wrecked` in vehicle-damage"
+    },
+    "catalogue_model": {"label": "0-64 chars", "category": "1-32 id", "seats": "1-16", "metadata": "table", "asset": "game model name (a-z, 0-9, _)",
+                        "key": "\"0x\" + 16 hex; must equal model_key(asset)", "support": "planned | synthetic | experimental | verified (the last two need asset)",
+                        "restricted": "boolean", "tags": "list of entitlement tags", "max_speed_mps": "0.1-1000"},
+    "observed_catalogue": "server/examples/vehicle-catalogue.observed.json"
+  },
+  "notices": {
+    "vehicle.state": {"to": "sessions within stream_radius_m in the same instance, and occupants", "when": "entering the stream, then on change, at most stream_hz",
+                      "data": {"vehicle_id": "string", "generation": "decimal string", "model": "string", "stream_interval_ms": "number", "plate": "string", "locked": "boolean",
+                               "condition": "integer", "x": "number", "y": "number", "z": "number", "heading": "number", "world": "string", "seats": "array of session id or false",
+                               "entity": "decimal string while replicated (C013)", "health": "{engine, body, tank} (C013)", "temporary": "boolean (C013)"}},
+    "vehicle.removed": {"data": {"vehicle_id": "string"}}
+  },
+  "lua_extensions": {
+    "msix.vehicles.spawn_driven": {
+      "permission": "vehicles.manage",
+      "arguments": ["{character_id, model, location:{x,y,z,heading,world}, idle_despawn_s?, replace?, generation?}"],
+      "returns": "{vehicle_id:string, generation:decimal-string}",
+      "scope": "Creates a temporary vehicle bound to this character and places the character in seat 0. Replacement requires an empty, current-generation temporary vehicle owned by the same resource and character. If driver assignment or replacement fails, the new vehicle is removed."
+    }
+  },
+  "runtime_commands": {
+    "vehicle-model <entity> <0x key>": "the controlling client's readback of the model it shows; reply 'model matches the catalogue' or 'model differs from the catalogue'; server log vehicle_model_readback {model, expected, observed, match}",
+    "vehicle-damage <entity> <engine> <body> <tank> [wrecked]": "the controlling client's damage readback (integers), at most one a second per vehicle; parts only go down; wrecked needs driver_wrecks = true; reply 'condition N'",
+    "errors": ["no-character", "invalid", "rate-limited", "stale (no vehicle has this entity)", "not-owner (not the driver)", "restricted", "unsupported (msix_gameplay < 0.5)"]
+  },
+  "server_log": {
+    "vehicles": "at shutdown: samples, accepted, refused_grant, refused_sequence, refused_gameplay, control_changes",
+    "vehicle_sample_refused": "{session, vehicle_id, reason} for the first 200 refusals",
+    "vehicle_model_readback": "{model, expected, observed, match}"
+  },
+  "example_resources": {
+    "vehicles.freeroam": {"commands": {"spawncar <model>": "temporary, bound, seat 0", "dv": "delete it", "getin [seat]": "nearest vehicle with that seat free (default first passenger seat)", "getout": "leave", "vehicle": "status"},
+                          "config": {"spawn_distance_m": 4.0, "board_distance_m": 6.0, "idle_despawn_s": 600, "allowed_models": []},
+                          "grants": ["vehicles.read", "vehicles.manage", "world.read", "instances.read", "commands.register"]},
+    "vehicles.dealership": {"commands": {"dealership": "models on sale", "buy-vehicle <model>": "charge, register with a plate, refund on refusal"},
+                            "config": {"currency": "USD", "account_kind": "bank", "prices": "model id = cents"},
+                            "grants": ["vehicles.read", "vehicles.admin", "economy.read", "economy.admin", "commands.register"]},
+    "vehicles.police": {"commands": {"patrol on|off": "officer entitlement and a bound patrol car from the server's pool"},
+                        "config": {"officers": "character names", "entitlement": "police", "model": "patrol.ganado", "spawn_distance_m": 4.0},
+                        "grants": ["vehicles.read", "vehicles.manage", "vehicles.admin", "characters.read", "world.read", "instances.read", "commands.register"]}
+  },
+  "client": {
+    "options": {"--vehicles 1": "negotiate vehicle entities (with --shared-world 1 and --login)", "--vehicle-drive <m/s>": "mock adapter only: drive a controlled vehicle round a 15 m circle"},
+    "trace": "{\"event\":\"vehicle\", entity, spawn, model_key, controlled, bound, x, y, z, heading, pitch, roll, speed, samples, latest_tick, render_tick} every 100 ms",
+    "presentation": "cubic Hermite through both samples' velocities; at most 0.5 s dead reckoning; render clock slewed to 1.25x real time after a leap"
+  },
+  "adapter_contract": {
+    "header": "adapters/contract/adapter.hpp",
+    "calls": {
+      "createVehicle(VehicleIdentity{entity, modelKey, spawn}, VehicleSample) -> Handle": "create an owned vehicle of the model; empty handle when unable; may be a reservation completed asynchronously (C006 lifecycle), presents ignored until it exists",
+      "presentVehicle(Handle, VehicleSample)": "set the transform of a vehicle someone else drives",
+      "retireVehicle(Handle)": "delete it",
+      "vehicleControl(entity, Handle, bool)": "this client got or lost the control grant",
+      "controlledVehicle(entity, Handle, last) -> VehicleSample?": "read the driven vehicle every 50 ms",
+      "correctVehicle(entity, Handle, VehicleSample)": "the server refused a sample: put it back",
+      "vehicleCondition(entity, Handle) -> {engine, body, tank, wrecked, modelKey}?": "damage and the model actually shown"
+    },
+    "defaults": "no-ops: adapters without vehicles still join"
+  },
+  "tests": {
+    "core-tests vehicle-codec": "tag encoding, sizes and refusals",
+    "core-tests vehicle-world": "entities, grants, admission, correction, interest, respawn, despawn",
+    "core-tests vehicle-replicas": "interpolation, dead reckoning, control hand-over, model readback",
+    "vehicles (tests/vehicles.ps1)": "server and three clients: restricted spawn, model readback, damage, control, smooth replication, passengers, hand-over, old clients, owner-left cleanup",
+    "msix capability tests": "model keys, catalogue fields, motion, damage, temporary and bound spawns, entitlements, Lua functions"
+  }
+}

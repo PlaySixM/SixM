@@ -1,0 +1,12 @@
+[resource]
+id = "online.races"
+name = "SixM Online races"
+version = "1.2.0"
+description = "Checkpoint races on foot (time trials) and in a car, as activity types of online.activities; checkpoints validated from the server's authoritative poses."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["instances.read", "vehicles.read", "sixm.npcs", "world.read", "sessions.read", "sixm.ui.send", "sixm.interact", "commands.register", "timers"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"
+"online.activities" = "^1.0"

@@ -1,0 +1,11 @@
+[resource]
+id = "vehicles.dealership"
+name = "Vehicle dealership (example)"
+version = "1.0.0"
+description = "Lists the models on sale with their prices and sells one: the price is taken from the character's bank account, then the vehicle is registered with a plate."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["vehicles.read", "vehicles.admin", "economy.read", "economy.admin", "commands.register"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

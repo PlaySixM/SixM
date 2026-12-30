@@ -1,0 +1,2 @@
+# SixM Online creator: the hand-picked people, offered first. body|model name|label. The first rows of each body are the
+# game's online player models.

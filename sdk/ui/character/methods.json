@@ -1,0 +1,75 @@
+{
+  "characters.appearance_models": {
+    "permission": "script.call:characters.appearance_models",
+    "args": [
+      {
+        "type": "object"
+      }
+    ],
+    "result": {
+      "type": "object",
+      "required": [
+        "catalogue",
+        "models"
+      ]
+    }
+  },
+  "characters.appearance_get": {
+    "permission": "script.call:characters.appearance_get",
+    "args": [
+      {
+        "type": "object"
+      }
+    ],
+    "result": {
+      "type": "object",
+      "required": [
+        "character_id",
+        "revision",
+        "appearance",
+        "catalogue"
+      ]
+    }
+  },
+  "characters.appearance_save": {
+    "permission": "script.call:characters.appearance_save",
+    "args": [
+      {
+        "type": "object",
+        "required": [
+          "expected_character_id",
+          "revision",
+          "catalogue",
+          "appearance"
+        ],
+        "properties": {
+          "expected_character_id": {
+            "type": "string"
+          },
+          "catalogue": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "appearance": {
+            "type": "object",
+            "required": [
+              "schema",
+              "model"
+            ]
+          }
+        }
+      }
+    ],
+    "result": {
+      "type": "object",
+      "required": [
+        "character_id",
+        "revision",
+        "appearance",
+        "catalogue"
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+[resource]
+id = "appearance.barber"
+name = "Barber shop (example)"
+version = "1.0.0"
+description = "Haircuts, hair colour and facial hair, paid from the character's cash."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["appearance.read", "appearance.manage", "economy.read", "economy.admin", "commands.register"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

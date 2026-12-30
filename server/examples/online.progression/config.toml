@@ -1,0 +1,29 @@
+# online.progression: RP and rank (SixM Online). Active only when gameplay.toml declares
+# [online] realm = "official"; elsewhere it grants nothing and sends no rank events.
+
+# The SixM rank curve (our own; not taken from any other game). rank_table[r] is the total RP
+# needed to reach rank r, for the first ranks. Above them:
+#   rp(r) = rank_table[last] + linear * (r - last) + quadratic * (r - last)^2
+# With these values rank 2 needs 400 RP, rank 10 needs 10800, rank 50 needs 161200 and
+# rank 100 needs 502200.
+max_rank = 100
+rank_table = [0, 400, 1000, 1800, 2800, 4000, 5400, 7000, 8800, 10800]
+linear = 2400
+quadratic = 34
+
+max_grant = 20000        # RP per grant
+currency = "USD"         # the wallet currency shown in the profile (read only)
+
+# Resources allowed to call grant() and record(); each grant records its reason and source.
+grant_sources = ["online.activities", "online.robberies"]   # online.robberies: RP per robbery
+
+# The official realm's isolation check, run at start when the realm is official. The server
+# refuses to start an official realm while it fails. Each server has its own database, so a
+# sandbox or community server's money and RP never reach an official one.
+[official]
+forbidden_resources = ["sandbox.freeroam"]
+currency_permissions = ["economy.admin", "economy.transfer"]
+currency_resources = ["online.activities", "online.property", "online.furniture", "online.bank", "online.robberies", "online.dealer",
+                      "online.business", "online.city", "online.underworld", "online.builder", "online.perks"]   # the only resources that may hold a
+                                 # currency permission (online.property: home prices and sales, 0.2.43; online.furniture:
+                                 # furniture prices, free in its first version; online.robberies: robbery shares)

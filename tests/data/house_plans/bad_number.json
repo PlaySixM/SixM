@@ -1,0 +1,4 @@
+{ "name": "half a cell", "w": 8, "h": 8, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 0, 0, 2.5, 0 ] ], "openings": [], "closets": [], "porch": [], "stairs": [], "rooms": [] } ], "outside_items": [] }, "refused": true
+}

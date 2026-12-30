@@ -1,0 +1,17 @@
+# online.perks: a badge and a daily gift for some accounts. docs/SIXM_ONLINE.md "Perks".
+#
+# Who gets them is decided by the SixM account service, not here: it names the account in the join token, and only for
+# the network's own servers. On any other server this resource finds nobody. This file holds no reason and no condition.
+
+enabled = false              # true turns everything here on. Off: no badge, no gift, no command
+
+badge = true                 # the tag beside the name in the chat and the player list (a player can hide theirs)
+badge_text = "MEMBER"        # 1 to 12 capital letters, digits or spaces
+badge_color = "yellow"       # the name in the chat: white, grey, yellow, blue, red, green, orange, pink, purple, cyan
+
+gift = 10000                 # dollars in cash, once per account and UTC day; 0: no gift
+gift_after_hours = 24        # only after this many hours without a break
+gift_after_join_s = 60       # and this many seconds after joining, when the game has loaded and can show the line
+currency = "USD"
+
+link = ""                    # the page /perks names, for example "example.com/perks"; "": it names none

@@ -1,0 +1,113 @@
+# online.robberies: the game's own robberies made shared (main.lua; docs/SIXM_ONLINE.md "Robberies"). Off in this file; the online mode and preset turn it on. No setup: the
+# places are learned from the game's own robbery sites as players rob them (0.2.43, main.lua "learned places").
+enabled = false
+
+tick_ms = 250
+command_gap_ms = 2000
+start_min_level = 1         # a player's own wanted level rising to at least this inside a place starts its robbery...
+# ...with proof of one (0.2.43 r4, main.lua "proof"; a car stolen at the marina spawn's outdoor site started one): the
+# game's robbing flag or a robbable interior (places_table.lua) at the place's site in a report this fresh, or a till,
+# case, safe or trolley the player's game looted there with a wallet rise above $0.
+evidence_s = 15
+join_window_s = 20          # players walking in this long after the start join the crew (and get the stars)
+active_timeout_s = 300      # the take closes after this even if a crew member stays inside
+escape_radius_m = 150       # from the place: outside it with the stars lost, a member is paid
+escape_timeout_s = 600      # not away by then: no cut
+# Without stars (combat off, or a member's stars never showed within wanted_grace_s of the start): outside
+# escape_radius_m for this long counts as getting away.
+no_wanted_escape_s = 60
+wanted_grace_s = 15
+notify_radius_m = 150       # players of the session this close are told a robbery is under way (online.robbery.state)
+# No daily limit (2026-12-18): a place's cooldown_s (for everyone) and each kind's max_take per robbery bound it.
+player_cooldown_s = 300     # per account, after any robbery they were in (a place has its kind's cooldown_s)
+# 0.2.43 r3: no max_speed_mps / speed_slack_m any more: moving "too fast" (a guess, and a Wi-Fi blip while driving
+# looked like it) or a teleport no longer takes a crew member out. Death, respawn, arrest or leaving does.
+# The game module's robbery-site report (rob-site): the player's robbery-site flag bits that mean "robbing it".
+# GUESSED from the story scripts (bit 3 at a site within 100 m); IN-GAME CHECK in ROBBERIES.md.
+site_robbing_bits = [3]
+map_kinds = ["bank", "jewelry"]   # shown on the whole map from the start ([]: none); also store, gas, liquor
+# The take (main.lua "take"): nothing the game's pickups give is lost to timing.
+rise_grace_s = 3            # a grab whose report reaches the server this long after the member left the place still counts
+pre_start_s = 10            # a grab inside the place this long before the robbery started there counts
+escape_confirm_s = 20       # stars lost this long before the cut is paid (the game's own bust clears them first)
+# A player may take a cut of these kinds as goods for a pawn shop instead of cash (they choose it on the page of
+# online.underworld, which buys them). One cut is paid once: goods or cash. goods_kinds = [] turns it off.
+goods_kinds = ["jewelry"]
+goods_resources = ["online.underworld"]   # the resources that may ask for the goods
+fixture_window_s = 6         # a rise counts only this close to the member's own fixture report there (r3: 6 s, was 3: slow PCs)
+learned_reach_m = 35        # a learned place's inside for the take (its centre can be up to the game's 30 m site reach off)
+interior_check_m = 60       # the interior a game reports must be this close to where the data puts it to give the kind
+
+# Learned places (0.2.43): a robbery site the game reports that no place names becomes a place where the server has the
+# reporting player (its centre settles on the average of the first 20 reports), stored in the resource's store.
+default_kind = "store"      # a learned site's kind when neither its interior nor its position tells (main.lua "kinds")
+learn_gap_s = 60            # at most one new site per player this often
+learn_per_hour = 30         # new sites per server hour
+max_learned = 500
+# site_kinds = {"1a2b3c4d" = "bank"}   # optional: a learned site's kind by its hash (hex, from the server log); always wins
+# kinds.lua decides a learned site's kind (site_kinds, the interior from places_table.lua, the position, default_kind).
+# What a client alone can choose is a log line only, never a kind (0.2.43 merge): the crew's reported take (two colluding
+# accounts could make a corner store a bank) and the site hash's bank-script family. These thresholds set the log line.
+infer_jewelry_take = 4000   # dollars taken in one robbery the log calls jewellery-store sized
+infer_bank_take = 10000     # ...bank sized
+staff_roles = ["owner", "admin"]       # /rob here (a staff debug tool: your position)
+
+# A place's shared NPCs (its site in [[population.sites]], feature/shared-police): a site NPC's behaviour gives its role
+# (sites.lua): "guard" a guard, "wander:<m>" a customer, anything else a teller/clerk.
+roles_hands_up = ["teller"]
+roles_cower = ["customer", "guard"]
+reset_s = 120               # the site's NPCs go back to normal this long after a robbery ends
+
+# Per kind: the most the crew's games may bring in (dollars, split across the crew), the place's cooldown after any
+# robbery (for everyone), and RP per member who gets away. Stars are the game's own (2026-12-18: its robbery and
+# witnesses raise them; the server mirrors what the robber's game reports). Optional wanted_level = 1-5 per kind makes
+# the server raise that level for everyone inside as well (off by default).
+# The take is exactly what the game's own pickups gave (2026-12-18: game-native, never scaled). max_take is an
+# anti-cheat ceiling for the whole crew: it must never cut a legitimate haul (raise it if a place's own haul is bigger).
+[kinds.store]
+max_take = 1500
+cooldown_s = 600
+rp = 150
+legacy_max_take = 1500
+[kinds.gas]
+max_take = 1000
+cooldown_s = 600
+rp = 120
+legacy_max_take = 1000
+[kinds.liquor]
+max_take = 1200
+cooldown_s = 600
+rp = 130
+legacy_max_take = 1200
+[kinds.jewelry]
+max_take = 100000           # 2026-12-18: cars cost $750k-$6.5M; $15,000 was far too low
+cooldown_s = 1800          # 2026-12-18: 30 min
+rp = 800
+legacy_max_take = 20000   # an older game that reports no fixtures: at most this per robbery
+[kinds.bank]
+max_take = 250000           # 2026-12-18 (was $25,000)
+cooldown_s = 2400          # 2026-12-18: 40 min
+rp = 1500
+legacy_max_take = 25000
+# An ATM robbery, if the game's robbery sites include one (not known offline: no ATM is in the game's interior data, so
+# only site_kinds or [[places]] give this kind). GUESSED ceiling until the in-game survey reads the game's own ATM haul.
+[kinds.atm]
+max_take = 2000
+cooldown_s = 600
+rp = 60
+legacy_max_take = 2000
+fixtures = false            # no robbery fixture: today's way (the wallet), up to legacy_max_take
+
+# Optional overrides: [[places]] with id, x, y, z, kind (store, gas, liquor, jewelry, bank), radius_m (12, 25 for a
+# bank), name, site (its [[population.sites]] for shared clerks) and robbery_site (the game's site hash, hex: then this
+# place wins over the learned one). None are needed.
+
+# 0.2.43 final review: the most one fixture a member's game was first to break or loot backs (dollars), whatever the
+# kind of place; the kind's max_take still bounds the robbery. A till paid $875 in the 2026-12-05 trace (ROBBERIES.md);
+# a jewellery store's $100,000 is some ten to twenty cases; a bank's $250,000 some ten vault stacks.
+[fixture_max]
+case = 10000
+loot = 25000
+till = 2000
+safe = 10000
+trolley = 50000

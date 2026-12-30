@@ -1,0 +1,11 @@
+[resource]
+id = "appearance.uniforms"
+name = "Police uniforms (example)"
+version = "1.0.0"
+description = "Authorised officers put a restricted uniform on and take it off again; everyone else is refused."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["appearance.read", "appearance.manage", "appearance.admin", "characters.read", "characters.manage", "commands.register"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

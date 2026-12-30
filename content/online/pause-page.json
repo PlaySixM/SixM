@@ -1,0 +1,21 @@
+{
+  "schema": "sixm.native-frontend.catalogue.v1",
+  "id": "sixm.online.frontend",
+  "version": 1,
+  "section": { "id": "sixm.online", "label": "SIXM_PM_ONLINE", "parent": "pause-root", "placement": "replace-slot", "native_slot": "PREFAB_List_Item_Offers", "native_page": "SS_SixM_Online" },
+  "locales": { "en": "pause-labels.en.json" },
+  "pages": [{
+    "id": "sixm.online.current-session",
+    "label": "SIXM_PM_SESSION",
+    "action": "SIXM_PM_CURRENT_SESSION",
+    "native_page": "SS_SixM_Session",
+    "fields": [
+      { "key": "server_utf8", "label": "SIXM_PM_SERVER", "type": "literal-utf8" },
+      { "key": "server_players", "label": "SIXM_PM_PLAYERS", "type": "uint32" },
+      { "key": "server_capacity", "label": "SIXM_PM_CAPACITY", "type": "uint32" },
+      { "key": "room_mode", "label": "SIXM_PM_TYPE", "values": { "public": "SIXM_PM_PUBLIC", "solo": "SIXM_PM_SOLO", "invite_only": "SIXM_PM_INVITE" } },
+      { "key": "room_players", "label": "SIXM_PM_ROOM_COUNT", "type": "uint32" }
+    ],
+    "states": { "offline": "SIXM_PM_OFFLINE", "waiting": "SIXM_PM_WAIT", "unavailable": "SIXM_PM_UNAVAILABLE" }
+  }]
+}

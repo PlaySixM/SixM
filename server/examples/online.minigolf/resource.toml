@@ -1,0 +1,12 @@
+[resource]
+id = "online.minigolf"
+name = "SixM Online minigolf"
+version = "1.0.1"
+description = "Multiplayer minigolf on the game's own courses: 2-4 players take turns, the server checks every shot, keeps the scorecard and pays a small reward once per game."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["instances.read", "world.read", "sessions.read", "characters.data", "store", "sixm.ui.send", "commands.register", "ui.methods", "timers"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"
+"online.activities" = "^1.5"

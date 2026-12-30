@@ -1,0 +1,3 @@
+/* The City page's own rule; everything else is menu.css (one look with the Street page). */
+.row.next { margin-top: 0.6rem; }  /* what is right here, then the sections */
+html.keys, html.keys * { cursor: none !important; }

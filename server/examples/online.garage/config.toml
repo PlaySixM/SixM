@@ -1,0 +1,26 @@
+# online.garage: your garage of personal vehicles (saved by the gameplay vehicle service). One is the active personal
+# vehicle (Request delivers it, it comes when you join); /pv-list shows them, /pv-select <n> swaps.
+base_slots = 2               # cars anyone may keep
+slots_per_home = 4           # more for each home you own (online.homes)
+max_cars = 8                 # at most; keep it below the server's [vehicles] max_per_owner (10) for other resources' cars
+deliver_on_join = true       # deliver the personal vehicle when the character enters the world
+insure_on_join = true        # a destroyed personal vehicle is replaced (free) and delivered on join too
+deliver_distance_m = 8.0     # how far from the player a delivered car appears (first ring; then farther). Over 6 m:
+                             # a car closer than 6 m to a doorstep blocks the home spawn point there (server clearSpawn)
+vehicle_clearance_m = 6.0    # minimum centre distance from other server-tracked cars in the same instance
+home_radius_m = 60.0         # a player this close to their home entrance started there: use the home's parking point
+settle_ms = 3000             # wait this long after the player's first server position before delivering on join
+join_timeout_s = 180         # give up delivering on join when the player never appears in the world
+request_cooldown_s = 10      # per character: Request Personal Vehicle and Register
+idle_despawn_s = 0           # 0: the car stays out while you play (it goes [vehicles] owner_grace_s after you leave)
+max_slots = 64               # paint and part slots saved per vehicle (item slots read by the SixM Menu)
+blip_refresh_ms = 2000       # how often the map blip follows the car
+# The home's garage (online.homes `garage` point, surveyed in game with "/home survey <id> garage"): stopping your
+# personal vehicle there parks it and takes you inside; it waits at the garage when you come out.
+garage_park = true
+garage_radius_m = 5.0        # this close to the garage point (and within 3 m of its height)
+garage_speed_mps = 3.0       # at this speed or slower
+garage_hold_ms = 1000        # for this long
+# Resources that may add bought cars to a character's garage (exports room, homes, check, grant): online.dealer, the
+# phone's military dealer. They take the price; this resource never moves money.
+grant_resources = ["online.dealer"]

@@ -1,0 +1,22 @@
+{
+ "name": "walls, porch and trees over the edge of the lot", "w": 5, "h": 5, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 3, 3, 7, 3 ],
+     [ 3, 7, 7, 7 ],
+     [ 3, 3, 3, 7 ],
+     [ 7, 3, 7, 7 ] ], "openings": [
+     { "x": 3, "y": 3, "d": "h", "k": "door.way", "flip": 0 } ], "closets": [], "porch": [
+     [ 2, 5, 1, 1 ] ], "stairs": [], "rooms": [] } ], "outside_items": [
+   { "k": "tree.oak", "x": 5.5, "y": 1, "rz": 10 },
+   { "k": "bush", "x": -0.25, "y": 2, "rz": 0 } ] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[3,3,3,7],[3,3,7,3],[3,7,7,7],[7,3,7,7]],\"openings\":[{\"x\":3,\"y\":3,\"d\":\"h\",\"k\":\"door.way\",\"flip\":0}],\"closets\":[],\"porch\":[[2,5,1,1]],\"stairs\":[],\"rooms\":[]}],\"outside_items\":[{\"k\":\"bush\",\"x\":-0.25,\"y\":2,\"rz\":0},{\"k\":\"tree.oak\",\"x\":5.5,\"y\":1,\"rz\":10}]}", "pieces": 225, "rooms": [
+  [
+   { "x": 3, "y": 3, "cells": 16 } ] ], "issues": [
+  { "code": "outside_lot", "level": 0, "x": 5, "y": 1 },
+  { "code": "outside_lot", "level": 0, "x": -1, "y": 2 },
+  { "code": "outside_lot", "level": 0, "x": 3, "y": 3 },
+  { "code": "outside_lot", "level": 0, "x": 3, "y": 3 },
+  { "code": "outside_lot", "level": 0, "x": 7, "y": 3 },
+  { "code": "outside_lot", "level": 0, "x": 2, "y": 5 },
+  { "code": "outside_lot", "level": 0, "x": 3, "y": 7 } ]
+}

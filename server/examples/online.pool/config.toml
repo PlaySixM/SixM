@@ -1,0 +1,499 @@
+# online.pool: 8-ball at the game's own pool tables.
+
+# Reward, whole currency units, paid once per match by online.activities (its ledger and request keys).
+win_cash = 250
+win_rp = 40
+lose_cash = 50               # the loser, only when the 8-ball decided the match (not on a forfeit)
+lose_rp = 10
+min_shots_for_reward = 6     # shots in the match (both players) before it pays at all
+min_match_s = 60             # and this long from the break
+daily_paid_matches = 10      # paid matches per account per day (UTC)
+daily_cash_cap = 2500        # pool money per account per day
+pair_daily_matches = 3       # paid matches per pair of accounts per day (two accounts of one person farming)
+
+# Turns and timeouts.
+aim_time_s = 60              # to take a shot; then a foul and the other player's turn
+max_idle_turns = 3           # turns in a row run out: the player loses
+roll_timeout_s = 25          # from the shot to the shooter's report; then the shot is void
+min_roll_ms = 400            # a report sooner than this after the shot is refused
+max_invalid_reports = 3      # void shots (bad or missing reports) before the player loses
+lobby_timeout_s = 300        # a player waiting alone for this long frees the table
+ended_show_s = 10            # the result stays on screen
+walk_away_s = 15             # a player further than leave_radius_m for this long loses
+join_radius_m = 4.0          # stand this close to the table to join
+leave_radius_m = 15.0
+spectator_radius_m = 25.0    # everyone this close in the same session sees the game
+
+# The table prompt and auto-start (2026-12-16).
+# Every player near a known table gets it (online.pool.near): their game shows "E  Pool: play" at the
+# table, whatever its own table lookup finds. Two free players (no match, no race or mission, on foot, both still paid
+# today) within auto_start_radius_m of one table get a countdown, then a match. Say no: walk away, "/pool no", or
+# F8 > Online > Pool > Not Now. No auto-start for a player whose match ended or who said no in the last cooldown.
+auto_start = true
+auto_start_radius_m = 15.0
+auto_start_countdown_s = 10
+auto_start_cooldown_s = 60
+auto_start_max_speed_mps = 2.5   # standing or walking, not driving or running past
+
+# Rules.
+first_contact_rule = true    # wrong ball first is a foul (when the shooter's game reports the first ball hit)
+max_power = 1.0              # the engine's shot power scale (probe P4 measures it)
+
+# Table space: metres from the table's centre, x along its length, y across (pool_records.hpp poolTableFrame).
+ball_radius = 0.028575
+head_spot_x = -0.5           # the cue ball goes back here after a scratch (towards -x if taken)
+foot_spot_x = 0.5            # the 8 goes back here when it is potted on the break
+layout_tolerance_m = 0.06    # a reported ball may lie this far beyond the cloth (the cushion's lip)
+overlap_tolerance_m = 0.012  # two reported balls may overlap this much
+
+# Players' games may add tables the server does not list yet (F8 > Online > Pool at an unlisted table); the player must
+# stand at it. The game data names the table models but not where the tables are, so a new table is a claim until
+# `confirmations` different accounts' games report it at the same place: before that it can be played at, is on no
+# map and goes after unconfirmed_ttl_h. Confirmed tables are kept (store "table:<id>") and shown on the map.
+# Operators: pool-table list | confirm <id> | remove <id> (console).
+discovery = true
+max_tables = 60              # confirmed found tables (and listed ones) on this server
+confirmations = 2            # accounts whose games must report a found table before it is kept and mapped
+unconfirmed_ttl_h = 24       # an unconfirmed table goes after this long
+max_found_per_account = 3    # new tables one account may report per day (UTC)
+max_unconfirmed = 20         # unconfirmed tables waiting at once
+
+# Pool hall doors (2026-12-16: the tables' rooms are locked). Most tables stand in rooms players cannot walk into:
+# rooms of the ordinary map dressed to be seen (ds_2: no door entity within 50 m, a sealed lounge), or floors only the
+# game's scripted lifts reach (ds_1 floor 40, ds_4/ds_5 floor 33, bk_1 a penthouse 188 m up). A table's door is two
+# points: `entrance` outside on the street and `inside` beside the table (where Play Here works), {x, y, z, heading}
+# with heading in degrees, as the player stands (the ped's position, about 1 m above the floor). Players within
+# door_radius_m get the nearest table's door: "Pool hall: go in" at the entrance, "Leave Pool hall" inside, the
+# apartment door's fade and safe load. `interior = true` when the inside point is in an interior the game must load
+# first (bk_1's penthouse); else collision there is enough. door_surveyed = false: a candidate derived from the map data
+# (door entities near the table), not stood on yet; offered only with unsurveyed_doors.
+# Surveying (in game): add your account id or display name to surveyors, stand at the street door and type
+# "/pool survey <table> entrance", stand beside the table and "/pool survey <table> inside" (kept in the store over
+# this file; each logs the line to copy here), "/pool survey <table> go" to try it, "/pool survey" for where you are.
+# Console: pool-table doors | pool-table door <table> entrance|inside <session> | pool-table door <table> clear.
+doors = true
+door_radius_m = 60
+unsurveyed_doors = false      # 0.2.43: candidate doors are not offered until surveyed in game (12-17: ds_5 failed)
+door_label = "Pool hall"
+surveyors = []
+
+# The game's pool table models. Keys are the game's 64-bit model keys (murmur64 of the name). half_length and
+# half_width are the playing surface in metres: ESTIMATES until probe P4 reads the pocket positions
+# (_GET_POCKET_POSITION_ON_POOL_TABLE) of each model.
+[[models]]
+id = "prop_am_pool_table_01a"
+key = "85D0327384C390FC"
+half_length = 1.0
+half_width = 0.5
+
+[[models]]
+id = "prop_am_pool_table_03a"
+key = "301C91A7E61709BC"
+half_length = 1.0
+half_width = 0.5
+
+[[models]]
+id = "prop_am_pool_table_top_01a"
+key = "893DD7C3EDEC2753"
+half_length = 1.0
+half_width = 0.5
+
+# The game's 17 pool table slots, from its pool script (program 0x9EDAAB12, activities.cs func_121DF3): the mode
+# (opponent = a game against an NPC, solo = practice), the table model and the cue rack model of each slot. The game
+# keeps the slots' positions in its map data, not in the script, so a surveyed table names its slot below.
+slots = [
+  {slot = 0, mode = "opponent", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_01a"},
+  {slot = 1, mode = "opponent", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_01a"},
+  {slot = 2, mode = "opponent", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_01a"},
+  {slot = 3, mode = "opponent", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_01a"},
+  {slot = 4, mode = "opponent", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_01a"},
+  {slot = 5, mode = "opponent", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_01a"},
+  {slot = 6, mode = "opponent", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_01a"},
+  {slot = 7, mode = "solo", table = "prop_am_pool_table_top_01a", rack = "9D63114B190F62F1"},
+  {slot = 8, mode = "solo", table = "prop_am_pool_table_03a", rack = "prop_am_pool_rack_01a"},
+  {slot = 9, mode = "solo", table = "prop_am_pool_table_03a", rack = "prop_am_pool_rack_02a"},
+  {slot = 10, mode = "solo", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_01a"},
+  {slot = 11, mode = "solo", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_01a"},
+  {slot = 12, mode = "solo", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_02a"},
+  {slot = 13, mode = "solo", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_02a"},
+  {slot = 14, mode = "solo", table = "prop_am_pool_table_03a", rack = "prop_am_pool_rack_01a"},
+  {slot = 15, mode = "solo", table = "prop_am_pool_table_01a", rack = "prop_am_pool_rack_01a"},
+  {slot = 16, mode = "solo", table = "prop_am_pool_table_03a", rack = "prop_am_pool_rack_02a"},
+]
+
+# Tables from the map data (high-confidence map entities; interior tables are left to discovery until checked).
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "bk_1"
+name = "Pool table (bk)"
+model = "prop_am_pool_table_top_01a"
+x = 4.85
+y = -936.19
+z = 188.35
+heading = 205.5
+# Door (candidate): Pegassi Residences North Tower street doors (prop_am_door_com_06d at -27.66, -940.40, 2.70, the
+# lobby lifts east of them) to the penthouse floor beside the table (inside interior bk04_apt_1, hash_F4D4E720).
+entrance = {x = -29.08, y = -940.87, z = 3.70, heading = 108.0}
+inside = {x = 5.68, y = -938.01, z = 189.35, heading = 24.5}
+interior = true
+door_surveyed = false
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ds_1"
+name = "Pool table (ds)"
+model = "prop_am_pool_table_03a"
+x = -1118.97
+y = -941.52
+z = 40.47
+heading = 340.3
+# Door (candidate): street doors prop_am_door_dn_14_01a (-1084.86, -942.01, 2.32; lift inside at -1094.43, -936.74),
+# the table's floor (40.5) only by the scripted lift; inside towards the room door prop_am_door_comind_09a (-1099.1, -934.3).
+entrance = {x = -1083.45, y = -942.52, z = 3.30, heading = 250.0}
+inside = {x = -1117.09, y = -940.84, z = 41.47, heading = 110.0}
+door_surveyed = false
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ds_2"
+name = "Pool table (ds)"
+model = "prop_am_pool_table_01a"
+x = -1086.31
+y = -1364.30
+z = 2.59
+heading = 114.4
+# Door (candidate): no door entity within 50 m (a sealed poolside lounge of the Grand Majestic grounds, ds13). Entrance on
+# the pavement by the rope barrier and bollards east of the lounge (-1054.8, -1362.8); inside on the table's east side.
+entrance = {x = -1053.50, y = -1363.50, z = 3.30, heading = 270.0}
+inside = {x = -1084.31, y = -1364.25, z = 3.60, heading = 90.0}
+door_surveyed = false
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ds_4"
+name = "Pool table (ds)"
+model = "prop_am_pool_table_01a"
+x = -623.05
+y = -798.14
+z = 33.41
+heading = 27.0
+# Door (candidate): street doors prop_am_door_com_06a (-599.33, -792.91, 2.10; lifts at -601.65, -782.32 to every floor),
+# the table's floor (33.4) only by the scripted lift; inside towards the floor's own door (-599.3, -792.9, 33.4).
+entrance = {x = -598.66, y = -794.25, z = 3.10, heading = 206.8}
+inside = {x = -621.10, y = -797.71, z = 34.41, heading = 102.4}
+door_surveyed = false
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ds_5"
+name = "Pool table (ds)"
+model = "prop_am_pool_table_01a"
+x = -619.20
+y = -796.19
+z = 33.41
+heading = 25.9
+# Door (candidate): the same street doors and room as ds_4; inside beside this table.
+entrance = {x = -598.66, y = -794.25, z = 3.10, heading = 206.8}
+inside = {x = -617.23, y = -795.86, z = 34.41, heading = 99.4}
+door_surveyed = false
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "fi_1"
+name = "Pool table (fi)"
+model = "prop_am_pool_table_03a"
+x = 2024.18
+y = -1262.93
+z = 11.58
+heading = 270.0
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "id_1"
+name = "Pool table (id)"
+model = "prop_am_pool_table_01a"
+x = -2838.01
+y = 834.61
+z = 2.76
+heading = 279.1
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "id_2"
+name = "Pool table (id)"
+model = "prop_am_pool_table_01a"
+x = -2810.44
+y = 714.41
+z = 2.96
+heading = 100.2
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "id_3"
+name = "Pool table (id)"
+model = "prop_am_pool_table_01a"
+x = -2809.92
+y = 711.24
+z = 2.95
+heading = 280.5
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "id_4"
+name = "Pool table (id)"
+model = "prop_am_pool_table_03a"
+x = -2798.33
+y = 746.85
+z = 2.81
+heading = 10.3
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "id_5"
+name = "Pool table (id)"
+model = "prop_am_pool_table_03a"
+x = -2769.08
+y = 720.56
+z = 2.92
+heading = 11.9
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "id_6"
+name = "Pool table (id)"
+model = "prop_am_pool_table_01a"
+x = -2768.89
+y = 725.20
+z = 2.92
+heading = 189.9
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "nm2_1"
+name = "Pool table (nm2)"
+model = "prop_am_pool_table_03a"
+x = -276.71
+y = 894.20
+z = 21.82
+heading = 280.0
+
+
+[[tables]]  # high: interior hash_BDEDABFC (nb_interiors_metadata.rpf/nb24_gym_2.ztyp.xml), entity 1355, placed by its MLO instance
+id = "nb_2"
+name = "Pool table (nb)"
+model = "prop_am_pool_table_01a"
+x = 1429.92
+y = 1745.63
+z = 6.31
+heading = 183.7
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "nb_3"
+name = "Pool table (nb)"
+model = "prop_am_pool_table_01a"
+x = 1513.58
+y = 2561.91
+z = 4.00
+heading = 55.3
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ss_1"
+name = "Pool table (ss)"
+model = "prop_am_pool_table_01a"
+x = -1731.13
+y = -2421.18
+z = 3.99
+heading = 311.5
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "vi_1"
+name = "Pool table (vi)"
+model = "prop_am_pool_table_03a"
+x = 451.07
+y = 1481.08
+z = 2.40
+heading = 315.9
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "vi_2"
+name = "Pool table (vi)"
+model = "prop_am_pool_table_01a"
+x = 493.01
+y = 1218.57
+z = 1.87
+heading = 105.0
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "vi_4"
+name = "Pool table (vi)"
+model = "prop_am_pool_table_01a"
+x = 1061.68
+y = 114.76
+z = 8.30
+heading = 207.9
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "vk_1"
+name = "Pool table (vk)"
+model = "prop_am_pool_table_03a"
+x = -3.17
+y = -1749.48
+z = 8.30
+heading = 280.0
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "lo_lkl_1"
+name = "Pool table (lo_lkl)"
+model = "prop_am_pool_table_01a"
+x = -2034.68
+y = 3905.01
+z = 24.44
+heading = 149.1
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "tw10_2"
+name = "Pool table (tw10)"
+model = "prop_am_pool_table_01a"
+x = -6423.13
+y = 3213.26
+z = 4.52
+heading = 352.3
+
+
+[[tables]]  # high: interior hash_6361C9CA (tw10_interiors_metadata.rpf/tw10_03_bwl_1.ztyp.xml), entity 1403, placed by its MLO instance
+id = "tw10_4"
+name = "Pool table (tw10)"
+model = "prop_am_pool_table_01a"
+x = -6372.75
+y = 3228.59
+z = 4.35
+heading = 90.0
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "tw10_5"
+name = "Pool table (tw10)"
+model = "prop_am_pool_table_01a"
+x = -6311.03
+y = 3060.41
+z = 5.82
+heading = 280.0
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "tw3_1"
+name = "Pool table (tw3)"
+model = "prop_am_pool_table_01a"
+x = -2783.13
+y = 4069.61
+z = 22.69
+heading = 298.4
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ma_cfm_1"
+name = "Pool table (ma_cfm)"
+model = "prop_am_pool_table_01a"
+x = -6768.12
+y = 835.11
+z = 5.63
+heading = 342.2
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ma_mar_1"
+name = "Pool table (ma_mar)"
+model = "prop_am_pool_table_01a"
+x = -2585.79
+y = -3885.31
+z = 1.61
+heading = 0.0
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ma_mar_2"
+name = "Pool table (ma_mar)"
+model = "prop_am_pool_table_01a"
+x = -2585.70
+y = -3890.56
+z = 1.61
+heading = 0.0
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ma_ssf_1"
+name = "Pool table (ma_ssf)"
+model = "prop_am_pool_table_01a"
+x = -4145.26
+y = 1014.52
+z = 3.15
+heading = 181.3
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "tw4_1"
+name = "Pool table (tw4)"
+model = "prop_am_pool_table_03a"
+x = -7057.39
+y = -18.29
+z = 6.72
+heading = 310.0
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "tw4_2"
+name = "Pool table (tw4)"
+model = "prop_am_pool_table_01a"
+x = -6626.85
+y = -382.11
+z = 3.23
+heading = 311.6
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "tw7_1"
+name = "Pool table (tw7)"
+model = "prop_am_pool_table_01a"
+x = -5293.30
+y = -2954.61
+z = 1.81
+heading = 204.2
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "tr_abi_1"
+name = "Pool table (tr_abi)"
+model = "prop_am_pool_table_01a"
+x = -6326.89
+y = -6441.44
+z = 1.40
+heading = 22.7
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ky_1"
+name = "Pool table (ky)"
+model = "prop_am_pool_table_01a"
+x = -3245.31
+y = -6527.82
+z = 1.98
+heading = 303.6
+
+
+[[tables]]  # high: map entity (CEntityDef, rotation stored inverted)
+id = "ky_2"
+name = "Pool table (ky)"
+model = "prop_am_pool_table_03a"
+x = -2489.44
+y = -5660.32
+z = 2.00
+heading = 120.0
+

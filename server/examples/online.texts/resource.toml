@@ -1,0 +1,8 @@
+[resource]
+id = "online.texts"
+name = "SixM texts"
+version = "1.0.0"
+description = "The words SixM draws in the game (death card, HUD, races, chat box) in the server's language."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sixm.ui.send"]

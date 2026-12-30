@@ -1,0 +1,21 @@
+{
+ "name": "preset: Two rooms", "w": 12, "h": 10, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 3, 3, 3, 7 ],
+     [ 3, 3, 10, 3 ],
+     [ 3, 7, 10, 7 ],
+     [ 7, 3, 7, 7 ],
+     [ 10, 3, 10, 7 ] ], "openings": [
+     { "x": 3, "y": 5, "d": "v", "k": "window.tall", "flip": 0 },
+     { "x": 4, "y": 3, "d": "h", "k": "door.front", "flip": 0 },
+     { "x": 4, "y": 7, "d": "h", "k": "window.picture", "flip": 0 },
+     { "x": 6, "y": 3, "d": "h", "k": "window.double", "flip": 0 },
+     { "x": 7, "y": 4, "d": "v", "k": "door.single", "flip": 0 },
+     { "x": 8, "y": 3, "d": "h", "k": "window.double", "flip": 0 },
+     { "x": 8, "y": 7, "d": "h", "k": "window.double", "flip": 0 } ], "closets": [], "porch": [], "stairs": [], "rooms": [
+     { "x": 7, "y": 3, "walls": "sage", "floor": "carpet" } ] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[3,3,3,7],[3,3,10,3],[3,7,10,7],[7,3,7,7],[10,3,10,7]],\"openings\":[{\"x\":3,\"y\":5,\"d\":\"v\",\"k\":\"window.tall\",\"flip\":0},{\"x\":4,\"y\":3,\"d\":\"h\",\"k\":\"door.front\",\"flip\":0},{\"x\":4,\"y\":7,\"d\":\"h\",\"k\":\"window.picture\",\"flip\":0},{\"x\":6,\"y\":3,\"d\":\"h\",\"k\":\"window.double\",\"flip\":0},{\"x\":7,\"y\":4,\"d\":\"v\",\"k\":\"door.single\",\"flip\":0},{\"x\":8,\"y\":3,\"d\":\"h\",\"k\":\"window.double\",\"flip\":0},{\"x\":8,\"y\":7,\"d\":\"h\",\"k\":\"window.double\",\"flip\":0}],\"closets\":[],\"porch\":[],\"stairs\":[],\"rooms\":[{\"x\":7,\"y\":3,\"walls\":\"sage\",\"floor\":\"carpet\"}]}],\"outside_items\":[]}", "pieces": 347, "rooms": [
+  [
+   { "x": 3, "y": 3, "cells": 16 },
+   { "x": 7, "y": 3, "cells": 12 } ] ], "issues": []
+}

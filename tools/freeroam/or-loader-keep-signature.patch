@@ -1,0 +1,19 @@
+diff --git a/crates/tools/or-loader/src/win/mod.rs b/crates/tools/or-loader/src/win/mod.rs
+index 49a368f..c1cb860 100644
+--- a/crates/tools/or-loader/src/win/mod.rs
++++ b/crates/tools/or-loader/src/win/mod.rs
+@@ -147,7 +147,13 @@ fn wait_and_patch() {
+         }
+     }
+     hooks.push(scaleform::install(base));
+-    hooks.push(rpf9_signature::install(base, measured));
++    // SixM build: the game's archive signature check stays on. SixM ships only patched copies, whose signed
++    // tables are byte-identical to the game's, and loose files, so no archive needs the check turned off.
++    hooks.push(HookStatus {
++        name: "rpf9_signature".to_owned(),
++        active: false,
++        detail: "kept on (SixM build)".to_owned(),
++    });
+     hooks.extend(local_device::install(base, measured));
+     hooks.extend(files_iat::install(base, measured));
+ 

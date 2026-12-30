@@ -1,0 +1,11 @@
+[resource]
+id = "online.sessions"
+name = "SixM Online sessions"
+version = "1.0.0"
+description = "Public, solo and invite-only play on one dedicated server: who you see and interact with (server instances)."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sessions.read", "instances.read", "instances.manage", "sixm.ui.send", "commands.register", "timers"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

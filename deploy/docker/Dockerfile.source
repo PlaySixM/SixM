@@ -1,0 +1,36 @@
+# A SixM server built from these sources, on Ubuntu 24.04. The build context is the folder that holds `sixm` and `msix`:
+#
+#   docker build -f sixm/deploy/docker/Dockerfile.source -t my-server .
+#   docker run --rm --network host my-server                          a test server for this PC only (Linux, 127.0.0.1:30120)
+#   docker run -d -p 30120:30120 -v my-data:/data my-server --bind 0.0.0.0 --port 30120 --data /data
+#
+# The second form is for players on the internet. It starts only when /data/gameplay.toml has authentication = "sixm" and
+# the address of your own account service as `issuer` (BUILDING.md).
+FROM ubuntu:24.04 AS build
+ARG JOBS=4
+ARG SKIP_TESTS=0
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential cmake ninja-build git curl zip unzip tar pkg-config libssl-dev ca-certificates python3 nodejs
+COPY msix /src/msix
+COPY sixm /src/sixm
+# The build script packs commits. A folder that was downloaded without its history gets one here.
+RUN set -eu; for d in msix sixm; do \
+      git config --global --add safe.directory "/src/$d"; \
+      [ -e "/src/$d/.git" ] || { git -C "/src/$d" init -q; git -C "/src/$d" add -A; \
+        git -C "/src/$d" -c user.name=build -c user.email=build@localhost commit -q -m source; }; \
+    done
+RUN JOBS=$JOBS SKIP_TESTS=$SKIP_TESTS bash /src/sixm/deploy/linux/build-ubuntu.sh /src/msix /src/sixm /work \
+    && mkdir /out && tar -xzf /work/sixm-linux-x64-*.tar.gz -C /out --strip-components=1
+
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends libssl3t64 ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out /opt/server
+RUN cd /opt/server && sha256sum --quiet -c SHA256SUMS \
+    && (userdel --remove ubuntu 2>/dev/null || true) && useradd --uid 1000 --home-dir /data --no-create-home --shell /usr/sbin/nologin server \
+    && cp -r server/data /data && chown -R server:server /data
+USER server
+WORKDIR /data
+VOLUME /data
+EXPOSE 30120/tcp
+ENTRYPOINT ["/opt/server/server/sixm-server"]
+CMD ["--bind", "127.0.0.1", "--port", "30120", "--data", "/data"]

@@ -1,0 +1,79 @@
+# online.dealer: the military vehicles site of the phone's SixM app (docs/developers/PROPERTY_ONLINE.md "Phone (native
+# app)"). The phone's screens are authored per release with a fixed table of slots: item slot n and colour slot n are
+# drawn by the game (names, pictures), this server only says which slots are on sale, their prices and what you can
+# afford. Change a slot's model only together with the phone screens of a release.
+
+# Off by default. The switch is all a server owner flips (or [resource_config."online.dealer"] enabled = true in a mode).
+enabled = false
+
+currency = "USD"
+payment = "cash_then_bank"   # cash first, then the rest from the bank; "cash": cash only
+action_cooldown_ms = 2000    # per character, between two purchases
+
+# [[items]]: slot (0..5, fixed per release), model (the server's vehicle list; a model it does not know is skipped with
+# a log line), price (whole dollars; tunable, GTA Online-like), air (an aircraft), garage (may be delivered to a home's
+# garage; aircraft never are). Slot 5 is free for a later release.
+[[items]]
+slot = 0
+model = "apc"
+price = 3092250      # tunable
+air = false
+garage = true
+
+[[items]]
+slot = 1
+model = "rhino"
+price = 1500000      # tunable
+air = false
+garage = true
+
+[[items]]
+slot = 2
+model = "ridgway"
+price = 750000       # tunable
+air = false
+garage = true
+
+[[items]]
+slot = 3
+model = "lazer"
+price = 6500000      # tunable
+air = true
+garage = false
+
+[[items]]
+slot = 4
+model = "valkyrie"
+price = 3790500      # tunable
+air = true
+garage = false
+
+# [[colours]]: slot (0..5, fixed per release; the phone draws the name), look (the paint in the shared vehicle-look form,
+# shared/vehicle_look.hpp: "SLOT:ITEM,..." hex). The paint SLOTS are known (adapters/menu/sixm_menu.cpp kPaintSlots:
+# PAINT1_COLOUR FDB508CB, PAINT2_COLOUR 96853611, PAINT3_COLOUR 5A3D8325, secondary 32A87BF6), but no paint ITEM hash
+# is known yet (Kerosene research/paint/NOTES.md: "No paint item hash has been published"). PLACEHOLDER: every look is
+# "" (the game's own paint) until the item hashes are read in game; then fill in e.g. look = "FDB508CB:<item>,96853611:<item>".
+# The colour slot is saved with the car (metadata.dealer_colour) either way.
+[[colours]]
+slot = 0             # Olive Drab
+look = ""            # PLACEHOLDER: paint item hashes unknown
+
+[[colours]]
+slot = 1             # Desert Tan
+look = ""            # PLACEHOLDER
+
+[[colours]]
+slot = 2             # Matte Black
+look = ""            # PLACEHOLDER
+
+[[colours]]
+slot = 3             # Gunmetal Grey
+look = ""            # PLACEHOLDER
+
+[[colours]]
+slot = 4             # Arctic White
+look = ""            # PLACEHOLDER
+
+[[colours]]
+slot = 5             # Navy Blue
+look = ""            # PLACEHOLDER

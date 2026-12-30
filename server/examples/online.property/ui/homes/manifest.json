@@ -1,0 +1,8 @@
+{
+  "id": "homes",
+  "version": "2.0.0",
+  "title": "Homes",
+  "entry": "index.html",
+  "permissions": ["app.call:online.property.*", "app.events:online.property.*", "ui.focus"],
+  "sixm": { "kind": "fullscreen", "z": 6 }
+}

@@ -1,0 +1,15 @@
+{
+ "name": "a porch cell inside a room", "w": 8, "h": 8, "doc": { "v": 1, "base": "high", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 2, 2, 5, 2 ],
+     [ 2, 5, 5, 5 ],
+     [ 2, 2, 2, 5 ],
+     [ 5, 2, 5, 5 ] ], "openings": [
+     { "x": 3, "y": 2, "d": "h", "k": "door.front", "flip": 0 } ], "closets": [], "porch": [
+     [ 1, 1, 2, 3 ] ], "stairs": [], "rooms": [] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"high\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[2,2,2,5],[2,2,5,2],[2,5,5,5],[5,2,5,5]],\"openings\":[{\"x\":3,\"y\":2,\"d\":\"h\",\"k\":\"door.front\",\"flip\":0}],\"closets\":[],\"porch\":[[1,1,2,3]],\"stairs\":[],\"rooms\":[]}],\"outside_items\":[]}", "pieces": 225, "rooms": [
+  [
+   { "x": 2, "y": 2, "cells": 9 } ] ], "issues": [
+  { "code": "porch_inside", "level": 0, "x": 2, "y": 2 },
+  { "code": "porch_inside", "level": 0, "x": 2, "y": 3 } ]
+}

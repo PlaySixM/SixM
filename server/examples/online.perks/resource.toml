@@ -1,0 +1,10 @@
+[resource]
+id = "online.perks"
+name = "SixM Online perks"
+version = "1.0.0"
+description = "A badge beside the name (chat and player list) and a small daily gift for the accounts that the SixM account service names in the join token. Off by default. Nothing here helps in a race, a fight or a game."
+authors = ["SixM"]
+scripts = ["main.lua"]
+config = "config.toml"
+# economy.admin: the daily gift. On an official realm online.progression must list this resource in currency_resources.
+permissions = ["economy.admin", "sessions.read", "store", "sixm.ui.send", "sixm.players.perks", "commands.register", "timers"]

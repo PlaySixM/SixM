@@ -1,0 +1,8 @@
+{
+  "id": "messages",
+  "version": "1.0.0",
+  "title": "Texts",
+  "entry": "index.html",
+  "permissions": ["app.call:online.messages.*", "app.events:online.messages.*", "ui.focus"],
+  "sixm": { "kind": "fullscreen", "z": 6 }
+}

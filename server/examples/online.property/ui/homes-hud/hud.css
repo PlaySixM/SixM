@@ -1,0 +1,23 @@
+/* SixM Homes notices over the game: a purchase, a sale, coming home, the garage. The colours, the square bars and the sizes of
+   menu.css (1rem = 1.85 % of the window's height, text never below 0.85rem). Never takes input (a HUD). */
+/* Bahnschrift with its capitals in the middle of the line: its own metrics put them a tenth of the letter too high in every row
+   and button. A line stays 1.2 high; without the
+   font the next name is used. tests/page-centring.cjs measures it. */
+@font-face { font-family: "SixM Text"; src: local("Bahnschrift"); font-weight: 300 700; font-stretch: 87.5% 100%;
+  ascent-override: 96%; descent-override: 24%; line-gap-override: 0%; }
+:root { --panel: rgba(13, 13, 15, 0.9); --text: #f4f4f5; --text-2: #b4b4bd; --ink: #0d0d0f; --pink: #ff3d8b; }
+* { box-sizing: border-box; line-height: round(1.2em, 1px); }  /* whole pixels: every row equally high */
+html { font-size: round(clamp(13px, 1.85vh, 48px), 1px); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--text);
+  font-family: "SixM Text", Bahnschrift, "DIN Alternate", "Arial Narrow", Arial, sans-serif; line-height: 1.2; pointer-events: none; }
+.toasts { position: fixed; left: 50%; bottom: 7.5vh; transform: translateX(-50%); }
+.toast { display: grid; grid-template-columns: 3.6rem 1fr; width: 22rem; background: var(--panel); animation: up 200ms ease-out both; }
+.toast.out { animation: down 300ms ease-in both; }
+.tile { display: grid; place-items: center; background: var(--pink); }
+.tile svg { width: 2.2rem; height: 2.2rem; }
+.body { padding: 0.5rem 0.8rem; min-width: 0; }
+.kicker { font-size: 0.88rem; color: var(--text-2); }
+.title { font-size: 1.25rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text { font-size: 0.95rem; color: var(--text-2); }
+@keyframes up { from { opacity: 0; transform: translateY(0.6rem); } to { opacity: 1; transform: none; } }
+@keyframes down { to { opacity: 0; } }

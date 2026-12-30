@@ -1,0 +1,8 @@
+currency = "USD"
+account_kind = "cash"
+price_scale = 100
+haircut_slot = "hair"
+beard_slot = "beard"
+hair_color_parameter = "hair.color"
+highlight_parameter = "hair.highlight"
+color_price = 15         # whole units for a colour change

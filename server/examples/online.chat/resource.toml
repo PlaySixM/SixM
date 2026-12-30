@@ -1,0 +1,9 @@
+[resource]
+id = "online.chat"
+name = "SixM Online lobby chat"
+version = "1.6.0"
+description = "Lobby text chat for everyone on the server (the last lines again on joining), the player list (name, ping, voice state, operator role) and the player actions (waypoint, teleport, spectate)."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sessions.read", "sixm.ui.send", "sixm.players.status", "commands.register", "world.read", "instances.read",
+               "vehicles.read", "sixm.players.spectate", "timers", "characters.data"]

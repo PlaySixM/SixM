@@ -1,0 +1,38 @@
+[Unit]
+Description=SixM dedicated server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sixm
+Group=sixm
+WorkingDirectory=/var/lib/sixm
+# 127.0.0.1 by default: the sample data uses synthetic (development) logins, which the server
+# refuses to serve on a public address. For a firewalled playtest change the bind address to
+# 0.0.0.0 and add --allow-remote-synthetic 1 (see docs/LINUX.md).
+ExecStart=/opt/sixm/server/sixm-server --bind 127.0.0.1 --port 30120 --data /var/lib/sixm/data --diagnostics-ms 60000
+# SIGTERM: sessions are saved and the directory entry is removed before exit.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the server writes only its data directory.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/sixm
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryMax=1G
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

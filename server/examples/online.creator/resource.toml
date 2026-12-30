@@ -1,0 +1,11 @@
+[resource]
+id = "online.creator"
+name = "SixM Online character creator"
+version = "1.0.0"
+description = "Choose who your SixM Online character is: a body and a face from the game's own people, kept with the character and shown to everyone."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sessions.read", "characters.data", "world.read", "sixm.ui.send", "sixm.looks", "commands.register", "ui.methods", "timers"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

@@ -1,0 +1,11 @@
+[resource]
+id = "online.homes"
+name = "SixM Online homes"
+version = "1.8.0"
+description = "A home for every online character: choose an apartment, start at home if you choose, a GPS route home, the inside of measured apartments (a catalogue of the game's interiors in tiers) with guests."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["world.read", "timers", "sessions.read", "characters.data", "sixm.online.spawn", "sixm.ui.send", "commands.register", "ui.methods", "instances.read", "instances.manage", "store"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

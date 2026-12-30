@@ -1,0 +1,13 @@
+[resource]
+id = "online.business"
+name = "SixM Online businesses"
+version = "1.1.1"
+description = "Places to own that earn while their owner plays: the money waits in a safe with a limit and is collected in person; a supply run makes them earn more. Every payment is written down before it is made and made once."
+scripts = ["main.lua"]
+config = "config.toml"
+# economy.admin: the price is taken, the safe is paid out. online.progression must list this resource in
+# currency_resources on an official realm.
+permissions = ["economy.read", "economy.admin", "sessions.read", "world.read", "vehicles.read", "store", "sixm.ui.send", "timers", "commands.register", "sixm.npcs", "sixm.interact"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

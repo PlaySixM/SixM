@@ -1,0 +1,10 @@
+[resource]
+id = "online.bank"
+name = "SixM Online staff money"
+version = "1.0.1"
+description = "Staff give or take a player's money (cash or bank) with /money-give and /money-take, on the same account homes, cars and activities use. Checked against the server's operator roles; every grant is in the ledger with the staff member's account."
+scripts = ["main.lua"]
+config = "config.toml"
+# economy.admin creates or destroys money (msix.economy.grant / take). On an official realm online.progression refuses
+# any resource holding it unless its currency_resources lists it.
+permissions = ["economy.read", "economy.admin", "sessions.read", "sixm.players.status", "sixm.players.permissions", "store", "sixm.ui.send", "commands.register", "ui.methods"]

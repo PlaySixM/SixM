@@ -1,0 +1,11 @@
+[resource]
+id = "appearance.clothing_store"
+name = "Clothing store (example)"
+version = "1.0.0"
+description = "Lists clothing by slot and sells it: the price is taken from the character's cash, then the item is put on."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["appearance.read", "appearance.manage", "economy.read", "economy.admin", "commands.register"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

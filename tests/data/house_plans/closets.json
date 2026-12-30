@@ -1,0 +1,17 @@
+{
+ "name": "closets in a room, outside one and over a window", "w": 8, "h": 8, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 1, 1, 5, 1 ],
+     [ 1, 5, 5, 5 ],
+     [ 1, 1, 1, 5 ],
+     [ 5, 1, 5, 5 ] ], "openings": [
+     { "x": 2, "y": 1, "d": "h", "k": "door.front", "flip": 0 },
+     { "x": 3, "y": 1, "d": "h", "k": "window.small", "flip": 0 } ], "closets": [
+     { "x": 1, "y": 1, "d": "h", "side": 1 },
+     { "x": 3, "y": 1, "d": "h", "side": 1 },
+     { "x": 4, "y": 1, "d": "h", "side": 0 } ], "porch": [], "stairs": [], "rooms": [] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[1,1,1,5],[1,1,5,1],[1,5,5,5],[5,1,5,5]],\"openings\":[{\"x\":2,\"y\":1,\"d\":\"h\",\"k\":\"door.front\",\"flip\":0},{\"x\":3,\"y\":1,\"d\":\"h\",\"k\":\"window.small\",\"flip\":0}],\"closets\":[{\"x\":1,\"y\":1,\"d\":\"h\",\"side\":1},{\"x\":4,\"y\":1,\"d\":\"h\",\"side\":0}],\"porch\":[],\"stairs\":[],\"rooms\":[]}],\"outside_items\":[]}", "pieces": 208, "rooms": [
+  [
+   { "x": 1, "y": 1, "cells": 16 } ] ], "issues": [
+  { "code": "closet_no_room", "level": 0, "x": 4, "y": 1 } ]
+}

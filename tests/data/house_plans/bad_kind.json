@@ -1,0 +1,9 @@
+{
+ "name": "an unknown window", "w": 8, "h": 8, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 0, 0, 4, 0 ],
+     [ 0, 4, 4, 4 ],
+     [ 0, 0, 0, 4 ],
+     [ 4, 0, 4, 4 ] ], "openings": [
+     { "x": 1, "y": 0, "d": "h", "k": "window.portal", "flip": 0 } ], "closets": [], "porch": [], "stairs": [], "rooms": [] } ], "outside_items": [] }, "refused": true
+}

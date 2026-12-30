@@ -1,0 +1,21 @@
+# Tests that need something this tree may not have: test name (regular expression), then what it needs: "lists" (the game lists,
+# tools/gamedata/README.md), "game-client" (the client built with SIXM_LARP_EXTENSION=ON) or a file. CMakeLists.txt turns them off when it is missing, so `ctest` stays green and says "Disabled".
+menu-(catalogue|creator-catalogue|creator-pieces) lists
+house-plan-.*|house-relay-.* lists
+robbery-world-.* lists
+ped-follow-recorded(-world)? tests/fixtures/walk-0243-samples.csv
+roleplay-mode-lists|official-upgrade|city-server|server-modes|perks-server server/presets/online/gameplay.toml
+online|online-(social|missions|pool|character-join|current-session|player-list|combat|load16)|host-commands|starter-weapons|starter-weapons-defaults|interact-e2e server/presets/online/gameplay.toml
+phone-(panel|grant|screen) client/phone_panel.cpp
+account-check deploy/hosting/artifact/doctor.sh
+host-operators deploy/management/agent.py
+host-profiles|host-preparation tools/hosts/host-profiles.json
+pause-screen|map-legend-install tools/freeroam/New-FreeroamPackage.ps1
+freeroam-join|host-runtime-backup|pair-wardrobe|landmark-survey|own-models-start tools/larp-check/Test-FreeroamJoin.ps1
+larp-(recording|spatial-recording|model-recording|session-admission)|shared-spawn-readback|roleplay-downed-(recording|fallback) tools/larp-check/check-replication.ps1
+far-home-spawn|current-location-admission|client-catalogue-etag-admission tools/larp-check/check-replication.ps1
+gameplay-evidence tools/qualification/Test-GameplayEvidence.ps1
+open-places tools/data/open-places-table.py
+vehicle-look-apply|larp-mailbox|ped-personality|model-looks|menu-creator|menu-look-join lists
+builder-e2e|online-(city|furniture|robberies)-resource|shared-world-police-sites lists
+smooth-sync-mixed|player-states-mixed|vehicle-looks|hoverbike-e2e|shared-world-(population|spots|traffic|carjack|combat|police-sites) game-client

@@ -1,0 +1,15 @@
+[resource]
+id = "online.builder"
+name = "SixM Online house builder"
+version = "1.0.0"
+description = "Buy a lot and build your own house on it: rooms, doors, windows, stairs, a second floor, colours and a garden (/build or E at the lot). The server checks and keeps every house and shows it to everyone near. Off until config.toml has enabled = true."
+scripts = ["main.lua"]
+config = "config.toml"
+# economy.admin: a lot and what is built on it are paid from cash and the bank and paid back when sold (msix.economy.take / grant). On an
+# official realm online.progression refuses any resource holding it unless its currency_resources lists it.
+permissions = ["economy.read", "economy.admin", "sessions.read", "world.read", "store", "sixm.ui.send", "ui.methods", "ui.events", "commands.register", "timers", "sixm.interact", "sixm.players.status", "sixm.players.permissions"]
+
+# The builder (chat /build, or E at the lot): drawn over the game, which shows through it.
+[client]
+ui = ["ui/builder"]
+ui_if = "enabled"

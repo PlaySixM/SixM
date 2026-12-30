@@ -1,0 +1,509 @@
+{
+  "schema": "sixm.errors.v1",
+  "about": "The SixM error registry. Each code is stable once published; never reuse a retired code. 'match' is a case-insensitive regular expression over the runtime message that maps it to the code. tools/diagnostics/New-ErrorReference.js writes docs/ERRORS.md from this file.",
+  "errors": [
+    {
+      "code": "SIXM-AUTH-1001",
+      "component": "Launcher sign-in",
+      "severity": "error",
+      "title": "Sign-in required",
+      "match": "SixM account login is required|launcher closed before providing an account admission",
+      "causes": [
+        "You are not signed in to the launcher.",
+        "The launcher closed during Join."
+      ],
+      "resolution": [
+        "Sign in to the launcher, then press Join again."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-AUTH-1004",
+      "component": "Account",
+      "severity": "warning",
+      "title": "Too many sign-in attempts",
+      "match": "too many recent logins|too many login attempts|status query refused: rate limited",
+      "causes": [
+        "Several sign-ins or joins were attempted in a short time."
+      ],
+      "resolution": [
+        "Wait a minute, then press Join once."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-AUTH-1005",
+      "component": "Launcher sign-in",
+      "severity": "error",
+      "title": "Your sign-in did not reach the game",
+      "match": "game client did not receive your sign-in",
+      "causes": [
+        "SixM 0.2.42.5 and earlier passed your sign-in to the game client in a form it refused when Windows' \"Beta: Use Unicode UTF-8 for worldwide language support\" option is turned on."
+      ],
+      "resolution": [
+        "Update SixM to the latest version, then press Join again. Your game stays open."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-AUTH-1006",
+      "component": "Server admission",
+      "severity": "error",
+      "title": "The server could not check your account",
+      "match": "could not check your SixM account|account status could not be confirmed|secure account admission unavailable",
+      "causes": [
+        "The server could not reach the account service to confirm your sign-in: outgoing HTTPS, DNS or IPv6 on the server's machine.",
+        "SixM servers 0.2.42 and earlier then refused every SixM login; 0.2.43 admits them on the verified sign-in pass unless the owner chose to refuse."
+      ],
+      "resolution": [
+        "Your account is fine. Tell the server's owner: sixm doctor (or doctor.ps1) on the server shows the failing account check, and its log shows login_refused with the reason.",
+        "Owners: allow outgoing HTTPS (TCP 443) to the account service and update the server to 0.2.43 or newer."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-AUTH-1007",
+      "component": "Server admission",
+      "severity": "error",
+      "title": "Sign-in refused as expired",
+      "match": "clock on this PC or on the server",
+      "causes": [
+        "The clock on this PC or on the server is wrong by more than a few minutes, so your sign-in pass looked expired or not yet valid."
+      ],
+      "resolution": [
+        "Turn on automatic time in Windows settings, then join again.",
+        "If it happens on one server only, tell its owner to turn on time sync (sudo timedatectl set-ntp true)."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-AUTH-1002",
+      "component": "Server admission",
+      "severity": "error",
+      "title": "The server refused your sign-in",
+      "match": "server refused the account login|Invalid launcher login record|Server refused account login",
+      "causes": [
+        "Your session expired.",
+        "The server does not accept SixM accounts from this launcher.",
+        "Your account is banned on this server."
+      ],
+      "resolution": [
+        "Sign out and sign in again, then rejoin.",
+        "If it keeps happening on one server only, contact that server's owner."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-AUTH-1003",
+      "component": "Server admission",
+      "severity": "error",
+      "title": "Account admission timed out",
+      "match": "Timed out waiting for account admission|Game closed while waiting for account admission",
+      "causes": [
+        "The account service or the server did not answer in time.",
+        "Your connection dropped while joining."
+      ],
+      "resolution": [
+        "Check your internet connection and press Join again."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-UPDATE-1003",
+      "component": "Connection",
+      "severity": "error",
+      "title": "Update required",
+      "match": "^Update required",
+      "causes": [
+        "This server needs a newer SixM than the one on this PC."
+      ],
+      "resolution": [
+        "Choose Restart to update in the launcher (or close SixM and open it again): it installs the update."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-NET-1004",
+      "component": "Connection",
+      "severity": "warning",
+      "title": "The server is restarting",
+      "match": "Server restarting|server is restarting",
+      "causes": [
+        "The server's owner restarted it, usually for an update."
+      ],
+      "resolution": [
+        "Wait a minute, then press Join."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-NET-1001",
+      "component": "Connection",
+      "severity": "error",
+      "title": "Connection to the server was lost",
+      "match": "connection to the server was lost|Client disconnected before completing the session",
+      "causes": [
+        "Your internet connection dropped.",
+        "The server restarted or went offline."
+      ],
+      "resolution": [
+        "The game stays open. Press Join to reconnect.",
+        "Check the server is online in the server list."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-NET-1002",
+      "component": "Connection",
+      "severity": "error",
+      "title": "The server ended the session",
+      "match": "server ended the session",
+      "causes": [
+        "You were kicked or banned.",
+        "The server is shutting down or full."
+      ],
+      "resolution": [
+        "Read the reason shown with this error.",
+        "Try again later or choose another server."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-NET-1003",
+      "component": "Connection",
+      "severity": "error",
+      "title": "Unable to connect to the selected server",
+      "match": "Select a unicast IPv4 server|Bind address must belong to this PC|TLS identity mismatch|could not connect|connection refused|timed out connecting",
+      "causes": [
+        "The server is offline or unreachable.",
+        "A firewall blocks the server's port.",
+        "The server's security identity changed."
+      ],
+      "resolution": [
+        "Check your internet connection and whether the server is online.",
+        "If the problem persists, provide this error code to SixM support."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-INSTALL-1001",
+      "component": "Installation",
+      "severity": "error",
+      "title": "SixM files are damaged or incomplete",
+      "match": "integrity check failed|Runtime manifest omits|Unexpected overlay component|Invalid (runtime|overlay) manifest path|optional overlay is missing|requires a release-stamped runtime manifest|requires its pinned Online content installer",
+      "causes": [
+        "A file was changed, removed or blocked by antivirus software.",
+        "The download was incomplete."
+      ],
+      "resolution": [
+        "Extract the SixM package again into a new folder.",
+        "Allow SixM in your antivirus software."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-INSTALL-1002",
+      "component": "Installation",
+      "severity": "error",
+      "title": "Unexpected files in the game setup",
+      "match": "Unexpected extension in selected host profile|Unknown installed build of|Wrong host module|SixM was updated while the game was open|in its copy of the game is missing or differs",
+      "causes": [
+        "Another mod or tool placed files in SixM's game setup.",
+        "A different SixM version prepared this setup."
+      ],
+      "resolution": [
+        "Choose Prepare for multiplayer again in the launcher's Game installation page.",
+        "Remove other mods from SixM's game setup."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-INSTALL-1003",
+      "component": "Installation",
+      "severity": "error",
+      "title": "The game setup points to another game installation",
+      "match": "host profile points to a different game installation|selected host or game build differs",
+      "causes": [
+        "The game folder was moved or replaced."
+      ],
+      "resolution": [
+        "Select the game folder again in Game installation and prepare it."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-UPDATE-1002",
+      "component": "Content",
+      "severity": "warning",
+      "title": "Online content was removed or rolled back",
+      "match": "Online content was removed|No verified previous release is installed|Rolled-back content is damaged|rollback descriptor differs|Incompatible rollback descriptor|Invalid rollback file entry",
+      "causes": [
+        "Online content was removed or rolled back from the launcher.",
+        "The previous release kept for rollback is missing or damaged."
+      ],
+      "resolution": [
+        "Open the installation and select Prepare, or Repair Online content when it is already prepared."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-UPDATE-1001",
+      "component": "Online content",
+      "severity": "error",
+      "title": "Online content could not be prepared",
+      "match": "content payload|Content descriptor did not match|Release digest mismatch|Invalid Online content|Required release payload missing|Content origin|Invalid file entry in the Online release|Content descriptor is oversized|Unrecognised Online content descriptor",
+      "causes": [
+        "The download of SixM's Online content was interrupted.",
+        "A content file was damaged."
+      ],
+      "resolution": [
+        "Press Join again: SixM repairs its content automatically.",
+        "Check your internet connection."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-GAME-1001",
+      "component": "Game",
+      "severity": "error",
+      "title": "Unsupported game or host build",
+      "match": "Game build differs from the accepted target|Larp release differs|selected Larp executable differs|Unrecognised Larp 1.3.0 launch script|qualified only for Larp",
+      "causes": [
+        "Your game or compatibility host is a version SixM does not support yet."
+      ],
+      "resolution": [
+        "Use the supported game build and Larp 1.3.0 listed in the launcher.",
+        "Update SixM when a newer release supports your build."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-GAME-1002",
+      "component": "Game",
+      "severity": "error",
+      "title": "The game did not start",
+      "match": "Game startup failed",
+      "causes": [
+        "The compatibility host failed to start the game.",
+        "The game files are damaged."
+      ],
+      "resolution": [
+        "Close any open game window and try again.",
+        "Use Generate support bundle in Diagnostics and send it to support."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-GAME-1003",
+      "component": "Game",
+      "severity": "warning",
+      "title": "A game is already open",
+      "match": "already has an open game|close the open game first|needs one running Larp process|Another application started this profile",
+      "causes": [
+        "A game window from an earlier session is still open."
+      ],
+      "resolution": [
+        "Close the open game, or press Join to go online with the game SixM started."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-GAME-1004",
+      "component": "Game",
+      "severity": "error",
+      "title": "The game closed during the session",
+      "match": "Game closed during the session",
+      "causes": [
+        "The game or compatibility host stopped.",
+        "The game crashed."
+      ],
+      "resolution": [
+        "Start the game again from the launcher.",
+        "If it repeats, generate a support bundle."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-SPAWN-1003",
+      "component": "Character",
+      "severity": "warning",
+      "title": "This character cannot join online yet",
+      "match": "cannot be shown to other players yet|outside the reviewed pair catalogue",
+      "causes": [
+        "Your save loads a character other players cannot see yet, for example a prologue character."
+      ],
+      "resolution": [
+        "Load a free-roam save where you play as Lucia or Jason, then press Join. Your game stays open."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-SPAWN-1001",
+      "component": "Spawning",
+      "severity": "error",
+      "title": "Your character could not be placed",
+      "match": "declined local spawn placement|Spawn was not reached|Invalid server spawn coordinate|Unexpected spawn before authenticated login|outside the server spawn area|could not confirm your spawn position",
+      "causes": [
+        "The world was paused or still loading while joining.",
+        "The spawn point could not be reached."
+      ],
+      "resolution": [
+        "Close the pause menu while joining.",
+        "Press Join again; your game stays open."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-SPAWN-1002",
+      "component": "Spawning",
+      "severity": "error",
+      "title": "Timed out waiting for your character",
+      "match": "Timed out waiting for a controllable character|Timed out waiting for authenticated character|The game did not get ready to enter in time|Shared character model did not stream|local player model is outside",
+      "causes": [
+        "The game had not finished loading.",
+        "Your character could not be controlled yet (cutscene, menu)."
+      ],
+      "resolution": [
+        "Wait until you can walk around, then press Join."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-UI-1003",
+      "component": "In-game pages",
+      "severity": "warning",
+      "title": "A page could not open in the game",
+      "match": "SIXM-UI-1003|its UI host cannot read|--content-root refused",
+      "causes": [
+        "Windows does not let the page's separate, locked-down process read its files.",
+        "The process that draws pages did not start, or its picture did not arrive.",
+        "Security software stopped it or removed one of its files."
+      ],
+      "resolution": [
+        "Update SixM if the launcher offers it.",
+        "Leave the server, join again and open the page once more.",
+        "The game itself goes on; only this page is missing."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-UI-1002",
+      "component": "Native menu",
+      "severity": "warning",
+      "title": "Native Online menu does not match this game version",
+      "match": "is not the build SixM's pause menu was made for|screen delta is damaged|live pause registry did not come out as expected|Unexpected app registry value|content loader is damaged|copied loader failed verification",
+      "causes": [
+        "The game was updated, or its files differ from the version SixM supports.",
+        "A SixM content file was damaged while downloading."
+      ],
+      "resolution": [
+        "Verify the game files in your game library, then select Repair Online content.",
+        "You can still join from the launcher; the pause menu shows Store until this is fixed."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-UI-1001",
+      "component": "Native Online menu",
+      "severity": "warning",
+      "title": "Native Online menu unavailable",
+      "match": "native Online menu|native menu",
+      "causes": [
+        "Your game files differ from the supported build.",
+        "Other game mods are active."
+      ],
+      "resolution": [
+        "Remove other game mods from the game's mods folder.",
+        "Verify your game files, then start again."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-MOD-1001",
+      "component": "Mods",
+      "severity": "error",
+      "title": "A required mod opt-in is missing",
+      "match": "approved vehicle trial requires its opt-in",
+      "causes": [
+        "The server requires an approved mod that is not enabled."
+      ],
+      "resolution": [
+        "Enable the server's approved mods in the launcher, then rejoin."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-SRV-1001",
+      "component": "Dedicated server",
+      "severity": "fatal",
+      "title": "Server data directory is not configured",
+      "match": "Supply a private, persistent --data directory",
+      "causes": [
+        "The server was started without a writable data directory."
+      ],
+      "resolution": [
+        "Start the server with --data pointing at a private folder it can write."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-SRV-1002",
+      "component": "Dedicated server",
+      "severity": "fatal",
+      "title": "Server authentication is misconfigured",
+      "match": "requires .* authentication in gameplay.toml",
+      "causes": [
+        "gameplay.toml does not set the authentication the server's role needs."
+      ],
+      "resolution": [
+        "Set the authentication mode in gameplay.toml as described in the server guide."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-SEC-1001",
+      "component": "Security",
+      "severity": "error",
+      "title": "Launcher identity check failed",
+      "match": "Launcher process identity mismatch|Another (pair capture|presentation) controller owns this host|host console batch needs review",
+      "causes": [
+        "Another program is controlling SixM's game setup.",
+        "Two launchers are running."
+      ],
+      "resolution": [
+        "Close other launchers and SixM tools, then try again."
+      ],
+      "support": true
+    },
+    {
+      "code": "SIXM-DEV-1001",
+      "component": "Developer tools",
+      "severity": "error",
+      "title": "Developer diagnostics are not set up",
+      "match": "qualification requires|Local profiles require|Interactive diagnostics require|Supply a fresh launcher login file|Overlay manifest omits the UI host",
+      "causes": [
+        "A developer or qualification option was used without its required profile, identity or server pin."
+      ],
+      "resolution": [
+        "Players: start the game from the launcher Join button instead.",
+        "Developers: see docs/ERRORS.md and the diagnostics guide for the required options."
+      ],
+      "support": false
+    },
+    {
+      "code": "SIXM-GEN-1000",
+      "component": "SixM",
+      "severity": "error",
+      "title": "Unexpected error",
+      "match": "",
+      "causes": [
+        "An error SixM does not recognise yet."
+      ],
+      "resolution": [
+        "Copy the error details and generate a support bundle from Diagnostics.",
+        "Send both to SixM support."
+      ],
+      "support": true
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{ "name": "three floors", "w": 8, "h": 8, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [], "openings": [], "closets": [], "porch": [], "stairs": [], "rooms": [] },
+   { "walls": [], "openings": [], "closets": [], "porch": [], "stairs": [], "rooms": [] },
+   { "walls": [], "openings": [], "closets": [], "porch": [], "stairs": [], "rooms": [] } ], "outside_items": [] }, "refused": true
+}

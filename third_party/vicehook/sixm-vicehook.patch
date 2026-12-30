@@ -1,0 +1,3422 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7e96e646c6cecfb1fde85f137da3a8265f59e735..a583389f005aeeb7e979dd82aa12e052c20af699 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -5,7 +5,10 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+   message(FATAL_ERROR "ViceHook is x64 only")
+ endif()
+ 
+-set(CMAKE_CXX_STANDARD 17)
++set(CMAKE_CXX_STANDARD 20)
++find_path(MSIX_C006_INCLUDE_DIR msix/runtime/sdk/entity_lifecycle.hpp REQUIRED)
++# The resident owner is compiled by the DLL and by the existing offline host tests.
++
+ set(CMAKE_CXX_STANDARD_REQUIRED ON)
+ add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
+ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")  # no VC++ redist needed
+@@ -24,9 +27,11 @@ add_library(minhook STATIC
+ target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
+ 
+ # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
+-add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp)
++add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp
++  src/remote_ops.cpp)
+ target_link_libraries(ViceHook PRIVATE minhook psapi)
+-target_compile_options(ViceHook PRIVATE /W4 /EHa)
++target_compile_options(ViceHook PRIVATE /W4 /EHa /Brepro)
++target_link_options(ViceHook PRIVATE /Brepro)  # no build time in the DLL: the same source and path give the same bytes
+ 
+ # The bundled cheat menu: ViceMenu.asi
+ add_library(ViceMenu SHARED menu/menu.cpp)
+@@ -42,22 +47,40 @@ install(FILES README.md LICENSE NOTICE.md DESTINATION .)
+ 
+ # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
+ # (without an argument: the console's argument parser only)
+-add_executable(selftest tests/selftest.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp)
++add_executable(selftest tests/selftest.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp
++  src/remote_ops.cpp)
+ target_link_libraries(selftest PRIVATE minhook psapi)
+ target_compile_options(selftest PRIVATE /EHa)
+ 
+ # Plugin loading and hot reload with a stand-in plugin: build/Release/reloadtest.exe build/Release/testplugin.asi
+ add_library(testplugin SHARED tests/testplugin.cpp)
+ set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
+-add_executable(reloadtest tests/reloadtest.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp)
++add_executable(reloadtest tests/reloadtest.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp
++  src/remote_ops.cpp)
+ target_link_libraries(reloadtest PRIVATE minhook psapi)
+ target_compile_options(reloadtest PRIVATE /EHa)
+ 
++# SixM: the resident remote-ped ops against stand-in native handlers and a stand-in task driver, no game:
++# build/Release/remoteopstest.exe (docs/REMOTE_PEDS.md)
++add_executable(remoteopstest tests/remoteopstest.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp
++  src/spawn.cpp src/remote_ops.cpp)
++target_link_libraries(remoteopstest PRIVATE minhook psapi)
++target_compile_options(remoteopstest PRIVATE /EHa)
++foreach(target IN ITEMS ViceHook reloadtest selftest remoteopstest)
++  target_sources(${target} PRIVATE src/remote_vehicle_ops.cpp)
++  target_include_directories(${target} PRIVATE "${MSIX_C006_INCLUDE_DIR}")
++endforeach()
++
+ # Spawning experiments in game (docs/SPAWNING.md): copy build/Release/SpawnLab.asi into the mods folder, then reload
+ add_library(SpawnLab SHARED tests/spawnlab.cpp)
+ target_link_libraries(SpawnLab PRIVATE ViceHook)
+ set_target_properties(SpawnLab PROPERTIES SUFFIX ".asi")
+ 
++# Which game window the overlay covers and when it is raised (src/overlay_pick.h), no windows:
++# build/Release/overlaypicktest.exe
++add_executable(overlaypicktest tests/overlaypicktest.cpp)
++target_compile_options(overlaypicktest PRIVATE /W4)
++
+ # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
+ add_executable(overlaytest tests/overlaytest.cpp)
+ target_compile_options(overlaytest PRIVATE /EHa)
+diff --git a/docs/REMOTE_PEDS.md b/docs/REMOTE_PEDS.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c077d11101de2fa8ad6b3928ec9eb159b678e31
+--- /dev/null
++++ b/docs/REMOTE_PEDS.md
+@@ -0,0 +1,79 @@
++# Remote peds: the resident backend (SixM)
++
++How the SixM fork of ViceHook owns characters that a multiplayer server asks it to present, and what the title has and has not been shown to do.
++
++Three layers share the work:
++
++| Layer | Where it lives | Code |
++|---|---|---|
++| **Reservation table** `RemotePeds`: one slot per replica (session, entity, world, generation), surviving plugin reload; refuses conflicting ownership; quarantines a slot whose ped could not be retired | this fork | `src/remote_peds.h`, SDK `reserveRemotePed` / `remotePedState` / `cancelRemotePed` / `remotePedCountsV1` |
++| **Settlement engine** `msix::rt::lifecycle::EntityLifecycle` (msix; the code calls it C006): dispatch budget, polling, timeout, late-completion routing, confirmed and retried destruction, liveness, counters | the msix engine | `msix/runtime/sdk/entity_lifecycle.hpp` (`MSIX_C006_INCLUDE_DIR`) |
++| **Resident ops** `ResidentPedOps`: the C006 `HostEntityOps` over this build's natives and the pinned-task machinery; the opt-in that binds them | this document | `src/remote_ops.h`, `src/remote_ops.cpp`, `src/spawn.cpp` (task driver), `core.cpp` `bindResidentBackend` |
++
++The engine runs in a resident script fiber (`runScripts` registers it once the backend is bound), so natives are called where ViceHook calls them, and a plugin that disappears mid-creation leaves its task to the resident host.
++
++## Enabling it
++
++Nothing happens unless the operator puts a file named `ViceHook.remotepeds` beside `ViceHook.dll`, the game is build 1.0.2.1 (`1794606036`) and every native below is bound. Then `remotePedBackendAvailable()` is TRUE on the script fiber and `ViceHook.log` says `remote peds: resident backend bound`. The file may hold `key = value` lines:
++
++| Key | Default | Meaning |
++|---|---|---|
++| `mission` | 0 | `SET_ENTITY_AS_MISSION_ENTITY(ped, TRUE, TRUE)` on completion |
++| `freeze` | 0 | `FREEZE_ENTITY_POSITION` and `SET_ENTITY_INVINCIBLE` on completion: a remote is kinematic |
++| `fallback` | 0 | `DELETE_ENTITY` when `DELETE_PED` left the handle untouched |
++| `timeout` | 600 | ticks before a creation is reported lost; its task stays owned until it settles (0 waits forever) |
++| `in_flight` | 2 | creations submitted to the title at once |
++| `max_live` | 64 | owned requests at once (SixM replicas plus shared pedestrians) |
++| `liveness` | 60 | ticks between `DOES_ENTITY_EXIST` sweeps of live peds (0 never) |
++
++Without the file the fork behaves as before: reservations work, `remotePedBackendAvailable()` is FALSE, nothing is submitted to the title.
++
++## What a plugin does
++
++The callback reserves once per replica, submits an approved model and calibrated pose, presents later poses, reads actual position and heading, and cancels on departure. The SDK exports are additive and restricted to the owning script fiber.
++
++```c
++// Submits a reserved ticket to the title with the approved 64-bit model key and the calibrated pose
++// (native units: position as GET_ENTITY_COORDS reports it, heading in radians). FALSE when the ticket
++// is unknown, already submitted, released or the backend is off.
++VH_API BOOL remotePedSubmit(uint64_t ticket, uint64_t modelKey, Vector3 pos, float headingRad);
++// The latest pose for a submitted ticket: created there, or moved now when owned.
++VH_API BOOL remotePedPresent(uint64_t ticket, Vector3 pos, float headingRad);
++```
++
++Until a replica is submitted its slot stays `reserved`. Poses pass through C006 as `msix_rt_pose` whose quaternion carries the heading as its yaw (`ResidentPedOps::headingRadians`), which is the inverse of the Larp callback's measured conversion (canonical degrees clockwise from +Y = -native radians · 180/π).
++
++## The natives and their evidence
++
++Facts below come from [ragetools/vi-natives](https://github.com/ragetools/vi-natives) at `a8b3491` (per-native research pages; the published `natives.json` of its `dist` branch at `e1fc1bd`), from [ragetools/vi-scripting](https://github.com/ragetools/vi-scripting) at `f5ce622` (`API.md`, `README.md`), and from ViceHook's own `docs/SPAWNING.md` experiments. Both ragetools repositories carry no licence file: they were read, nothing was copied, and each fact names its source. Confidence is vi-natives' own grade.
++
++| Op | Native | Cells | Evidence | Confidence | Verified in game? |
++|---|---|---|---|---|---|
++| `begin_create` | `0x84FAC91ED5FE7B56` (ViceHook `VI_CREATE_PED_ASYNC`; vi-natives `_CREATE_PED_OUTFIT_VARIANT`) | 14 in, 1 out | Returns a task, not a ped; the result is the ped, the null entity when creation failed; `cancellationToken` cancels the waiting script's creation; the game's helper requests an outfit first. ViceHook's cells (SPAWNING.md test 9) are kept as `pushPedCreate` | iter2-medium | Yes: SPAWNING.md test 9 spawned a ped (2026-12-01) |
++| task pin / poll / release | Existing ViceHook task interface | | Only observed terminal status 5 permits release. All other states, unreadable tasks and ambiguous submissions retain the ticket. |
++| `exists` | `DOES_ENTITY_EXIST` `0xD1F0E9882BD42914` | 2 in, 1 out | Pool lookup; null handle, nil and a handle that no longer resolves give false; scripts guard stored handles with it | verified-medium | Partly: true for live, false for null tested by vi-scripting; false after deletion not run |
++| `destroy` | `DELETE_PED` `0x066C9A3A33F10EBF`, fallback `DELETE_ENTITY` `0x42E65B68B32C7387` | 1 in (pointer) | `DELETE_ENTITY` takes the **address** of the 16-byte handle; deletes if the calling script owns it; clears the handle also when it did not resolve or belongs to another script; leaves it when the removal routine could not delete (one entity kind). `DELETE_PED` has the same shape (hash identity with RDR2's) and 585 script call sites. The ops read a cleared handle as "processed" and let `exists()` decide, an untouched handle as "could not delete" | corroborated | No: only the null handle was run by vi-scripting |
++| ownership | `DOES_ENTITY_BELONG_TO_THIS_SCRIPT` `0x341ECCCD9DD4E67F` (diagnostic), `SET_ENTITY_AS_MISSION_ENTITY` `0xF7D1A79123E63D77` | 2 in 1 out; 4 in | Hash identity with RDR2's natives of the same names, 1297 script calls for the latter; vi-scripting: what a script creates belongs to the game script it runs as and goes when that script ends | corroborated | No |
++| `move` | `SET_ENTITY_COORDS` `0xF9F5FD94F97BC258` (`e, pos, FALSE, FALSE, FALSE, FALSE, -1.0f`), `SET_ENTITY_HEADING` `0xBA3B9AE430D463F9` | 9 in; 3 in | The coords form is ViceMenu's teleport, tried in game on the player ped (README, 2026-11-30). vi-scripting warns the call can wait on a ped's update jobs and refuses it for the tick when it would | verified-medium / corroborated | Player ped only |
++| kinematic | `FREEZE_ENTITY_POSITION` `0x294E68AB82610485`, `SET_ENTITY_INVINCIBLE` `0x3BD903475A3C78C9` | 3 in | ViceMenu uses both on the player ped (freeze, god mode), tried in game | corroborated | Player ped only |
++
++Also found but not used yet: `_DELETE_ENTITY_DEFERRED` `0x18DF83E9A16B15F6` (entity by value; peds queued into a ring buffer; 0 script calls), `IS_PED_READY_TO_RENDER` `0x273014C35F437051` (a materialisation read-back), `IS_ENTITY_WAITING_FOR_WORLD_COLLISION` `0x23CEEE22A1E33D17`, and the world-lifecycle reads `_SAVEGAME_IS_LOAD_PENDING`, `_IS_SAVE_IN_PROGRESS`, `_WORLD_STATE_IS_ACTIVE` (confidence low to consensus). The Larp callback already withholds on `GET_IS_LOADING_SCREEN_ACTIVE`, `IS_PLAYER_SWITCH_IN_PROGRESS` and `IS_SCREEN_FADED_OUT`.
++
++### Open questions
++
++- **Ownership follows the elected game script.** ViceHook runs plugin scripts inside one elected game script thread and re-elects when it ends; vi-scripting states that what a script creates goes when that script ends. A ped created under one script may not be deletable after a re-election (`DOES_ENTITY_BELONG_TO_THIS_SCRIPT` false, logged once) and may vanish with the script (reported `lost`, slot freed). `SET_ENTITY_AS_MISSION_ENTITY` is applied to counter this by analogy with RDR2/GTA V; its effect here is unverified.
++- **Heading units.** ViceHook measured radians (SPAWNING.md, the Larp callback's samples); the vi-natives page for the creation native says degrees. The resident ops pass radians to both creation and `SET_ENTITY_HEADING`; read the pose back to be sure.
++- **Model key.** The creation native takes a 64-bit model key (SPAWNING.md; `CREATE_OBJECT_NO_OFFSET`'s research says the same). `_CREATE_PED_WITH_FLAGS` `0x0565F19B487129C6`, which vi-scripting uses, takes a 32-bit `Hash` ped definition instead. The key SixM submits must be approved and match the native used.
++- **`SET_ENTITY_COORDS` on a ped** may wait on its update jobs (vi-scripting). If it stalls, `_SET_ENTITY_COORDS_AND_HEADING` `0x41ED1695DFC41002` (284 script calls, listing-guess) or `SET_ENTITY_COORDS_NO_OFFSET` are the alternatives to qualify.
++
++## Offline check
++
++`build/Release/remoteopstest.exe` binds stand-in handlers for the nine natives, written to the behaviour cited above (pointer argument cleared or left, pool lookup, ownership), and a stand-in task driver, then drives `RemotePeds` through the C006 engine exactly as the resident pump does: create → own (mission, frozen, invincible) → present → cancel → `DELETE_PED` by address → confirmed by `DOES_ENTITY_EXIST` → slot freed; a ped another script owns (handle cleared, ped kept) → three refusals → quarantine; an untouched handle → `DELETE_ENTITY` fallback → later success; a faulting existence check reported as present; a failed creation frees the slot; a timed-out creation keeps its slot and task until the late ped is destroyed exactly once; a culled ped frees its slot without a deletion. `reloadtest` covers the table across plugin reload; `selftest` the checked-result status.
++
++The real driver in `spawn.cpp` (`GameTasks`) is not exercised offline: it needs the game's TLS block and script program. It reuses the cells, pinning and status reads of `spawnPed`, which SPAWNING.md recorded working in game, and sweeps the tasks `spawnPed` used to leave pinned after its 300-frame wait.
++
++## In the game
++
++Owned movement needs `SET_ENTITY_COORDS_NO_OFFSET` (eight argument cells). `SET_ENTITY_COORDS` lifted the frozen story player by 0.942 m at two commanded heights.
++
++`freeze_origin` holds an owned character in place without making it invincible or taking mission ownership. The backend asks the game whether a loading screen, a player switch or a fade is active. While one is active or unknown, requests are revoked, and creating, polling and retiring wait until the world can be queried again.
+diff --git a/docs/REMOTE_VEHICLES.md b/docs/REMOTE_VEHICLES.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..bfe64605ac75f66e6a5e7881549ccb693c2dc189
+--- /dev/null
++++ b/docs/REMOTE_VEHICLES.md
+@@ -0,0 +1,16 @@
++# Remote vehicles: the resident backend (SixM)
++
++It uses the existing build 1.0.2.1 vehicle creation function, pinned task driver, script fibre and C006 lifecycle. The invoking script owns its reservation. A repeated session/entity/world/generation reservation returns the same ticket. Different owners cannot use or cancel it. Raw native handles never leave the owner.
++
++Place an empty `ViceHook.remotevehicles` beside an already enabled `ViceHook.remotepeds` to opt in. The provider binds only on the known build with the required natives present. The initial allowlist contains Ganado (`65A46D35B8A9CFAD`); since then any vehicle model the server spawns is accepted.
++
++- Reserve, submit once, then poll the state. A timeout, script unload or client departure keeps the task resident until terminal completion. An untrackable submission retains its slot. A late result in the current world is retired only after type, full model key, script ownership and empty seats all agree. An accepted deletion is confirmed by reading existence again.
++- `remoteVehicleRead` requires consistent position, native rotation order 2, heading, passenger capacity, local seat and actor identity. A failed read has no usable fields. The driver is -1, native passengers start at 0 and -2 means the local player is absent. Native rotation units across the network remain unqualified.
++- `remoteVehiclePresent` schedules an origin/heading update. Read back the actual pose. A locally driven vehicle ignores remote presentation writes. Only the explicit driver correction can reposition it after the server rejects a driver sample, and its result must be read back.
++- `remoteVehicleSeat` seats the local player (zero ped ticket) or a separately ticket-owned remote character and verifies seat and vehicle. Occupied seats and transfer from a different vehicle are refused. `remoteVehicleUnseat` submits the native exit task once after matching the exact actor and vehicle. Continue polling until both occupancy reads confirm the exit. Input, animations and seat readback still require actual game qualification.
++- During an observed loading interval old tasks and handles are invalidated. After loading they remain reserved for settlement. An ambiguous previous-world vehicle is never moved, boarded or deleted, and its replica key is not reserved again until the title proves it disappeared. An occupied car remains resident and is rechecked until every rider leaves. At capacity, fail closed.
++- A fade alone (no loading screen or player switch seen in the interval: a death, a teleport) keeps the world. Once the world can be queried again, each car held across it is proven again once: the same handle, still a vehicle of this script, the full model key it was created with and no other record's. A proven car is current again, so its pending retirement deletes it once empty. A car that fails the proof stays unresolved, as after a loading screen. SixM: before this, a player who died in their own car could have no car created on their game again.
++- An unresolved car that still exists does not refuse other creations: a live entity's handle is never issued to a new one, and two records that ever share a handle are both made stale. Only an older creation still in flight (its handle unknown) holds new ones back.
++- An interrupt can happen before any new pose or seat observation. A provider feature flag and an accepted network entity do not prove that a car is visible. Qualify empty space, both screens, local entry/exit, remote passenger travel, full rotation/velocity, handover, delayed creation, disconnect and world reload before enabling the provider by default.
++
++The standard rotation order comes from ViceHook's vehicle menu. The exit-task arguments are documented by the MIT-licensed Kerosene bodyguard implementation, commit `a4721fd`, in `src/engine_vicehook.cpp`. The SixM implementation independently adds admission, identity checks, bounded tracking and readback. It does not use Kerosene binaries.
+diff --git a/sdk/inc/main.h b/sdk/inc/main.h
+index 597bc76449fb8fce8d70eb6caa2165fd322777fc..8fc341143a71ac1dfa5918a4e094df2cfe37d30f 100644
+--- a/sdk/inc/main.h
++++ b/sdk/inc/main.h
+@@ -29,6 +29,13 @@ VH_API void scriptWait(DWORD ms);
+ VH_API void nativeInit(uint64_t id);
+ VH_API void nativePush64(uint64_t cell);
+ VH_API uint64_t* nativeCall();
++// Local additive SDK extension. Read immediately after a native call on the same
++// script thread, before yielding or beginning another call. OK means the handler
++// returned, not that an entity exists or that its result is a valid observation.
++enum class VHCallStatus : uint32_t {
++    NoResult = 0, Returned = 1, OutsideScript = 2, Unavailable = 3, Faulted = 4
++};
++VH_API VHCallStatus nativeLastCallStatus();
+ // TRUE when the id was found in the running game.
+ VH_API BOOL nativeExists(uint64_t id);
+ 
+@@ -48,6 +55,7 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
+ // only for Xbox pads read through XInput.
+ #define VH_BLOCK_KEYBOARD 1
+ #define VH_BLOCK_PAD_NAV 2
++#define VH_BLOCK_PAD_ALL 4  // focused phone panel only, cleared on every script tick
+ VH_API void blockGameInput(uint32_t what);
+ 
+ // ---- Overlay drawing ------------------------------------------------------
+@@ -73,9 +81,82 @@ VH_API void showNotification(const char* utf8);
+ // scriptWait. Model keys are the game's 64-bit keys (GET_ENTITY_MODEL in the console shows one), not 32-bit
+ // hashes. FALSE when the game refused it or this game build is unknown; ViceHook.log says why.
+ VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
++// Without waiting: begin gives a ticket (0: not now), poll says 0 while the game makes it, 1 with the object, -1 if it is not coming.
++VH_API uint32_t spawnObjectBegin(uint64_t modelKey, Vector3 pos);
++VH_API int spawnObjectPoll(uint32_t ticket, Object* out);
+ VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
+ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
+ 
++// Host-owned reservations (SixM). Script fiber only. No native character
++// is created by reserving. Zero means unavailable, conflicting ownership or capacity.
++// The replicated session/entity identifies the character. World and visibility
++// generations distinguish successive incarnations. Cancel before replacing either.
++#define VH_REMOTE_PED_RESERVATION_VERSION 1
++struct VhReplicaKey { uint64_t session, entity, world, generation; };
++enum class VhPedState : uint32_t { absent, reserved, submitted, owned, retiring };
++VH_API uint64_t reserveRemotePed(VhReplicaKey key);
++VH_API VhPedState remotePedState(uint64_t ticket);
++VH_API void cancelRemotePed(uint64_t ticket);
++
++#define VH_REMOTE_VEHICLE_VERSION 1
++// Experimental, script fibre only. Reservations survive client cancellation and late completion.
++struct VhVehicleView {
++    uint64_t model;
++    Vector3 position, rotationNative; // rotation order 2, native units
++    float headingRad;
++    int localSeat, passengers; // -2 not aboard, -1 driver, 0..passengers-1 passenger
++};
++VH_API BOOL remoteVehicleBackendAvailable();
++VH_API uint64_t reserveRemoteVehicle(VhReplicaKey key);
++VH_API BOOL remoteVehicleSubmit(uint64_t ticket, uint64_t model, Vector3 position, float headingRad);
++VH_API VhPedState remoteVehicleState(uint64_t ticket);
++VH_API BOOL remoteVehicleRead(uint64_t ticket, VhVehicleView* view);
++VH_API BOOL remoteVehiclePresent(uint64_t ticket, Vector3 position, float headingRad);
++// Authoritative correction for the current local driver only. Verify by a subsequent read.
++VH_API BOOL remoteVehicleCorrect(uint64_t ticket, Vector3 position, float headingRad);
++VH_API BOOL remoteVehicleSeat(uint64_t ticket, uint64_t pedTicket, int nativeSeat);
++// Submit once while the subject is in this exact ticket's vehicle. TRUE requires observed exit.
++// The native exit runs asynchronously. A caller should poll this until TRUE or its own deadline.
++VH_API BOOL remoteVehicleUnseat(uint64_t ticket, uint64_t pedTicket);
++VH_API void cancelRemoteVehicle(uint64_t ticket);
++// TRUE only with a qualified native submit/settle/retire backend.
++VH_API BOOL remotePedBackendAvailable();
++#define VH_REMOTE_PED_POSE_VERSION 1
++#define VH_REMOTE_PED_VISUAL_VERSION 1
++struct VhPedVisual {
++    int ready, visible, alpha, onScreen, occluded; // -1 when the query did not return
++    BOOL outfitKnown;
++    uint32_t outfit;
++    BOOL projected;
++    float x,y;
++};
++// Reads the model from the live ticket-owned character. The full model key occupies one VM cell.
++VH_API BOOL remotePedModel(uint64_t ticket, uint64_t* model);
++// A successful zero means this kit was not found. On failure the output is cleared.
++VH_API BOOL remotePedKitState(uint64_t ticket, uint32_t kit, uint32_t* state);
++VH_API BOOL remotePedVisual(uint64_t ticket, BOOL repair, VhPedVisual* out);
++VH_API BOOL remotePedSubmit(uint64_t ticket, uint64_t modelKey, Vector3 position, float headingRad);
++#define VH_REMOTE_PED_DRIVE_VERSION 1
++// Commands: 0 observe, 1 stand, 2 turn, 3 travel toward a bounded world-space goal.
++struct VhDriveState { int walk, run, sprint; float speed; };
++VH_API BOOL remotePedDrive(uint64_t ticket,int command,Vector3 goal,float heading,float blend,VhDriveState* state);
++// A request only dispatches the task. A later checked predicate observes playback.
++#define VH_REMOTE_PED_JUMP_VERSION 1
++VH_API BOOL remotePedJump(uint64_t ticket, BOOL request, int* observed);
++#define VH_REMOTE_PED_GAIT_VERSION 1
++// Trial motion blend: 0 idle, 1 walk, 2 run. Readbacks are -1 when unavailable.
++VH_API BOOL remotePedGait(uint64_t ticket, int level, int* walking, int* running);
++VH_API BOOL remotePedReadPose(uint64_t ticket, Vector3* position, float* headingRad);
++VH_API BOOL remotePedPresent(uint64_t ticket, Vector3 position, float headingRad);
++// The script handle of the caller's own live ticket (SixM emotes and body shape act on the replica itself). FALSE and a
++// cleared handle for a foreign, retired or not yet created ticket. Use it within the frame; ask again next frame.
++#define VH_REMOTE_PED_HANDLE_VERSION 1
++VH_API BOOL remotePedHandle(uint64_t ticket, Ped* out);
++// C006 scheduler counters. No title readback is implied by these counts.
++#define VH_REMOTE_PED_COUNTS_VERSION 1
++struct VhRemoteCounts { uint64_t reservations, queued, running, live, retiring, late, failedRetirements, quarantined; };
++VH_API BOOL remotePedCountsV1(VhRemoteCounts* counts);
++
+ // ---- Misc -----------------------------------------------------------------
+ // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).
+ VH_API uint32_t getGameVersion();
+diff --git a/src/console.cpp b/src/console.cpp
+index 69ac1a62f2ba04f6d69b6aa79a940cc2aabd1c42..3a64ddcb5337b78ea73aa701f079f5b36a811975 100644
+--- a/src/console.cpp
++++ b/src/console.cpp
+@@ -509,6 +509,7 @@ void callNative(uint64_t id, const char* name, const char* params, const char* r
+     for (uint64_t c : cells) nativePush64(c);
+     uint64_t r[16];
+     memcpy(r, nativeCall(), sizeof(r));
++    if (nativeLastCallStatus() != VHCallStatus::Returned && !nativeLastFault()) return print("native did not return", kErr);
+     if (int fault = nativeLastFault()) {
+         char b[96];
+         snprintf(b, sizeof(b), "%s faulted (0x%08X): wrong arguments?", name, static_cast<unsigned>(fault));
+@@ -541,7 +542,7 @@ void run(const std::string& line) {
+     std::string cmd = upper(t[0]);
+     if (cmd == "HELP" || cmd == "?") return help();
+     if (cmd == "CLEAR") return g_lines.clear();
+-    if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
++    if (cmd == "RELOAD") { requestReload(); return print("plugin reload requested", kOk); }
+     if (cmd == "UNTRACE") return print(traceStop(), kOk);
+     if (cmd == "TRACE") {
+         if (t.size() == 1) return print(traceStatus(), kOk);
+@@ -662,7 +663,8 @@ std::vector<std::string> g_runLines;
+ 
+ void runFile() {
+     ULONGLONG now = GetTickCount64();
+-    if (now >= g_runCheck) {
++    const bool checkFiles = now >= g_runCheck;
++    if (checkFiles) {
+         g_runCheck = now + 500;
+         WIN32_FILE_ATTRIBUTE_DATA a;
+         std::wstring path = vhDir() + L"\\ViceConsole.run";
+@@ -683,6 +685,23 @@ void runFile() {
+             record("ViceConsole.run changed: " + std::to_string(g_runLines.size()) + " lines");
+         }
+     }
++    // A session-scoped command batch for the offline acceptance controller.
++    // Consume it before execution so a restart cannot repeat a pose change.
++    if (g_runLines.empty() && checkFiles) {
++        const auto once = vhDir() + L"\\ViceConsole." + std::to_wstring(GetCurrentProcessId()) + L".once";
++        if (FILE* f = _wfsopen(once.c_str(), L"r", _SH_DENYWR)) {
++            std::vector<std::string> lines;
++            char b[1024];
++            while (fgets(b, sizeof(b), f)) {
++                std::string line = b;
++                while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();
++                if (!line.empty()) lines.push_back(line);
++            }
++            const bool read = !ferror(f);
++            fclose(f);
++            if (DeleteFileW(once.c_str()) && read) g_runLines.swap(lines);
++        }
++    }
+     while (!g_runLines.empty() && now >= g_runResume) {
+         std::string l = g_runLines.front();
+         g_runLines.erase(g_runLines.begin());
+diff --git a/src/core.cpp b/src/core.cpp
+index d5d4beb5f213b549e6541f6f0e82d2e3ecb83b1c..ff62e945e106e19da260860abd28668b8000310e 100644
+--- a/src/core.cpp
++++ b/src/core.cpp
+@@ -8,6 +8,7 @@
+ #include <tlhelp32.h>
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <atomic>
+ #include <cstdarg>
+ #include <cstdio>
+@@ -21,6 +22,10 @@
+ #include "MinHook.h"
+ #include "core.h"
+ #include "../sdk/inc/main.h"
++#include "remote_ops.h"
++#include "remote_vehicle_ops.h"
++#include "../sdk/inc/nativecaller.h"
++#include "remote_peds.h"
+ 
+ namespace {
+ 
+@@ -214,6 +219,24 @@ std::mutex g_scriptsLock;
+ std::vector<Script*> g_scripts;
+ std::vector<Script*> g_pending;  // registered, picked up at the next tick
+ Script* g_current;
++thread_local Script* g_reservationCaller;
++RemotePeds g_remotePeds;
++RemotePeds g_remoteVehicles("vehicle", uint64_t{1} << 63);
++ResidentVehicleOps* g_vehicleOps{};
++bool g_titleBackend{};
++void pumpRemoteWorld() {
++    if (!g_remotePeds.hasReservations() && !g_remoteVehicles.hasReservations()) return;
++    if (g_titleBackend && !residentWorldReady()) {
++        g_remotePeds.invalidateWorld();
++        g_remoteVehicles.invalidateWorld();
++        // A fade alone (a death, a teleport) keeps the world: its cars are proven again afterwards.
++        if (g_vehicleOps) g_vehicleOps->invalidateWorld(residentWorldLoading());
++        return;
++    }
++    if (g_vehicleOps) g_vehicleOps->revalidate();
++    g_remotePeds.pump();
++    g_remoteVehicles.pump();
++}
+ void* g_tickFiber;
+ DWORD g_tickThread;
+ 
+@@ -297,6 +320,8 @@ void purgeDead() {
+     std::lock_guard<std::mutex> lock(g_scriptsLock);
+     for (auto it = g_scripts.begin(); it != g_scripts.end();) {
+         if ((*it)->dead) {
++            g_remotePeds.detach(*it);
++            g_remoteVehicles.detach(*it);
+             if ((*it)->fiber) DeleteFiber((*it)->fiber);
+             delete *it;
+             it = g_scripts.erase(it);
+@@ -307,6 +332,13 @@ void purgeDead() {
+ }
+ 
+ void runScripts() {
++    // The owner survives ASI reload. C006 must poll on a script fiber even
++    // when the consumer that submitted a request is no longer loaded.
++    static bool settlementRegistered = false;
++    if (g_remotePeds.available() && !settlementRegistered) {
++        scriptRegister(g_self, [] { for (;;) { pumpRemoteWorld(); scriptWait(0); } });
++        settlementRegistered = true;
++    }
+     {
+         std::lock_guard<std::mutex> lock(g_scriptsLock);
+         for (auto s : g_pending) g_scripts.push_back(s);
+@@ -320,7 +352,9 @@ void runScripts() {
+         if (!s->fiber) s->fiber = CreateFiber(1 << 20, scriptEntry, s);
+         if (!s->fiber) { s->dead = true; continue; }
+         g_current = s;
++        g_reservationCaller = s;
+         SwitchToFiber(s->fiber);
++        g_reservationCaller = nullptr;
+         g_current = nullptr;
+     }
+     purgeDead();
+@@ -576,6 +610,12 @@ size_t loadPlugins() {
+ // A plugin's own threads, if it started any, are its business: they must end
+ // in its DllMain (DLL_PROCESS_DETACH).
+ void reloadPlugins() {
++    for (const auto& plugin : g_plugins) {
++        if (GetProcAddress(plugin.module, "SixMRequiresProcessRestart")) {
++            vhLog("reload refused: SixM requires a clean host restart");
++            return;
++        }
++    }
+     size_t before = g_plugins.size();
+     for (auto& p : g_plugins) {
+         {
+@@ -603,6 +643,70 @@ void reloadPlugins() {
+     showNotification(msg);
+ }
+ 
++// SixM: the resident backend behind RemotePeds (remote_ops.h, docs/REMOTE_PEDS.md). Off unless the
++// operator puts ViceHook.remotepeds beside ViceHook.dll, on the known build, with every native it calls
++// bound. The file may hold key=value lines: mission, freeze, fallback (0 or 1), timeout, in_flight,
++// max_live, liveness (ticks). remotePedBackendAvailable() reports the result to plugins.
++void bindResidentBackend() {
++    const std::wstring flag = g_dir + L"\\ViceHook.remotepeds";
++    FILE* f = _wfsopen(flag.c_str(), L"rt", _SH_DENYNO);
++    if (!f) {
++        vhLog("remote peds: resident backend off (no ViceHook.remotepeds beside ViceHook.dll)");
++        return;
++    }
++    ResidentOpsConfig cfg;
++    c006::Limits limits;
++    limits.max_live = 64;  // SixM replicas plus shared pedestrians (0.2.43)
++    limits.max_queued = 32;
++    limits.max_in_flight = 2;
++    limits.dispatch_per_tick = 1;
++    limits.creation_timeout_ticks = 600;  // about 10 s of frames; creation took about 200 ms in the spawn experiments
++    limits.destroy_retry_ticks = 30;
++    limits.destroy_attempts = 4;
++    limits.liveness_check_ticks = 60;
++    char line[128];
++    while (fgets(line, sizeof line, f)) {
++        char key[32];
++        unsigned value;
++        if (sscanf_s(line, " %31[a-z_] = %u", key, static_cast<unsigned>(sizeof key), &value) != 2) continue;
++        if (!strcmp(key, "mission")) cfg.markMissionEntity = value != 0;
++        else if (!strcmp(key, "freeze_origin")) cfg.freezeOriginOnly = value != 0;
++        else if (!strcmp(key, "freeze")) cfg.freezeAndProtect = value != 0;
++        else if (!strcmp(key, "fallback")) cfg.deleteEntityFallback = value != 0;
++        else if (!strcmp(key, "timeout")) limits.creation_timeout_ticks = value;
++        else if (!strcmp(key, "in_flight")) limits.max_in_flight = value ? value : 1;
++        else if (!strcmp(key, "max_live")) limits.max_live = value ? value : 1;
++        else if (!strcmp(key, "liveness")) limits.liveness_check_ticks = value;
++    }
++    fclose(f);
++    if (g_build != kKnownBuild) {
++        vhLog("remote peds: resident backend stays off: build %u is not 1.0.2.1", g_build);
++        return;
++    }
++    std::string missing;
++    if (!residentOpsNativesBound(&missing)) {
++        vhLog("remote peds: resident backend stays off: %s is not bound in this build", missing.c_str());
++        return;
++    }
++    static ResidentPedOps ops(vhSpawnTasks(), cfg);
++    g_titleBackend = g_remotePeds.bind(ops, limits);
++    const auto vehicleFlag = g_dir + L"\\ViceHook.remotevehicles";
++    const DWORD attrs = GetFileAttributesW(vehicleFlag.c_str());
++    if (g_titleBackend && attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY) &&
++        residentVehicleNativesBound()) {
++        static ResidentVehicleOps vehicleOps(vhSpawnTasks());
++        // A passenger can legitimately stay aboard well beyond the ordinary four delete attempts.
++        // Keep that identity resident and continue bounded, rate-limited rechecks until it is safe.
++        auto vehicleLimits = limits;
++        vehicleLimits.destroy_attempts = UINT32_MAX;
++        if (g_remoteVehicles.bind(vehicleOps, vehicleLimits)) g_vehicleOps = &vehicleOps;
++    }
++    if (g_titleBackend)
++        vhLog("remote peds: resident backend bound (mission=%d freeze=%d fallback=%d timeout=%u in_flight=%u max_live=%u liveness=%u)",
++              cfg.markMissionEntity, cfg.freezeAndProtect, cfg.deleteEntityFallback, limits.creation_timeout_ticks,
++              limits.max_in_flight, limits.max_live, limits.liveness_check_ticks);
++}
++
+ DWORD WINAPI start(void*) {
+     for (int i = 0; !(g_base = findGameImage()); i++) {
+         if (i == 6000) {
+@@ -645,6 +749,7 @@ DWORD WINAPI start(void*) {
+         if (!g_shadowRoot.empty()) sweepShadows();
+     }
+     AddDllDirectory(g_dir.c_str());
++    bindResidentBackend();
+     loadPlugins();
+     vhLog("ready: ` opens the console, Insert reloads the plugins");
+     return 0;
+@@ -658,6 +763,176 @@ DWORD WINAPI start(void*) {
+ void requestReload() { g_reload = true; }
+ bool nativeHooked(uint64_t id) { return id == kPlayerPedId; }
+ 
++static Script* reservationCaller() {
++    auto s = g_reservationCaller;
++    return s && s->fiber == GetCurrentFiber() ? s : nullptr;
++}
++VH_API uint64_t reserveRemotePed(VhReplicaKey key) {
++    return g_remotePeds.reserve(reservationCaller(), key);
++}
++VH_API VhPedState remotePedState(uint64_t ticket) {
++    auto owner = reservationCaller();
++    return owner ? g_remotePeds.state(owner, ticket) : VhPedState::absent;
++}
++VH_API void cancelRemotePed(uint64_t ticket) {
++    if (auto owner = reservationCaller()) g_remotePeds.cancel(owner, ticket);
++}
++static bool remotePose(Vector3 p, float heading, msix_rt_pose& pose) {
++    if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) ||
++        std::abs(p.x)>1e7 || std::abs(p.y)>1e7 || std::abs(p.z)>1e7 ||
++        !std::isfinite(heading) || std::abs(heading)>3.142f) return false;
++    pose.position = {p.x,p.y,p.z};
++    pose.orientation.z = std::sin(heading * 0.5f);
++    pose.orientation.w = std::cos(heading * 0.5f);
++    return true;
++}
++VH_API BOOL remoteVehicleBackendAvailable() { return reservationCaller() && g_vehicleOps; }
++VH_API uint64_t reserveRemoteVehicle(VhReplicaKey key) {
++    return reservationCaller() && g_vehicleOps && residentWorldReady() ? g_remoteVehicles.reserve(reservationCaller(), key) : 0;
++}
++VH_API BOOL remoteVehicleSubmit(uint64_t ticket, uint64_t model, Vector3 p, float heading) {
++    auto owner = reservationCaller();
++    msix_rt_pose pose{};
++    return owner && g_vehicleOps && model != 0 && residentWorldReady() &&
++           g_remoteVehicles.state(owner, ticket) == VhPedState::reserved && remotePose(p, heading, pose) &&
++           g_remoteVehicles.submit(ticket, model, pose);
++}
++VH_API VhPedState remoteVehicleState(uint64_t ticket) {
++    const auto owner = reservationCaller();
++    const auto phase = g_remoteVehicles.state(owner, ticket);
++    if (phase != VhPedState::owned) return phase;
++    const auto e = g_remoteVehicles.entity(owner, ticket);
++    if (g_vehicleOps && residentWorldReady() && e && g_vehicleOps->checkedIdentity(*e)) return phase;
++    if (g_vehicleOps && e) g_vehicleOps->invalidateEntity(*e);
++    g_remoteVehicles.cancel(owner, ticket);
++    return VhPedState::retiring;
++}
++VH_API void cancelRemoteVehicle(uint64_t ticket) {
++    g_remoteVehicles.cancel(reservationCaller(), ticket);
++}
++static std::optional<Entity> ownedVehicle(uint64_t ticket) {
++    auto owner = reservationCaller();
++    if (!owner || !g_vehicleOps || !residentWorldReady()) return {};
++    const auto e = g_remoteVehicles.entity(owner, ticket);
++    if (!e || !g_vehicleOps->current(*e)) return {};
++    return ResidentPedOps::toEntity(*e);
++}
++VH_API BOOL remoteVehicleRead(uint64_t ticket, VhVehicleView* view) {
++    if (!view) return FALSE;
++    *view = {};
++    const auto v = ownedVehicle(ticket);
++    return v && readOwnedVehicle(*v, *view);
++}
++VH_API BOOL remoteVehiclePresent(uint64_t ticket, Vector3 p, float heading) {
++    msix_rt_pose pose{};
++    if (!ownedVehicle(ticket) || !remotePose(p,heading,pose)) return FALSE;
++    return g_remoteVehicles.present(ticket, pose);
++}
++VH_API BOOL remoteVehicleCorrect(uint64_t ticket, Vector3 p, float heading) {
++    msix_rt_pose pose{};
++    const auto v = ownedVehicle(ticket);
++    return v && remotePose(p,heading,pose) && correctOwnedVehicle(*v,p,heading);
++}
++static std::optional<Entity> seatActor(uint64_t pedTicket) {
++    if (!pedTicket) {
++        auto player = vh::invoke<Entity>(kPlayerPedId);
++        if (nativeLastCallStatus() == VHCallStatus::Returned && player.valid()) return player;
++        return {};
++    }
++    const auto ped = g_remotePeds.entity(reservationCaller(), pedTicket);
++    return ped ? std::optional{ResidentPedOps::toEntity(*ped)} : std::nullopt;
++}
++VH_API BOOL remoteVehicleSeat(uint64_t ticket, uint64_t pedTicket, int nativeSeat) {
++    const auto v = ownedVehicle(ticket);
++    if (!v) return FALSE;
++    const auto actor = seatActor(pedTicket);
++    return actor && !g_vehicleOps->exitPending(*actor) && seatInOwnedVehicle(*v, *actor, !pedTicket, nativeSeat);
++}
++VH_API BOOL remoteVehicleUnseat(uint64_t ticket, uint64_t pedTicket) {
++    const auto v = ownedVehicle(ticket);
++    if (!v) return FALSE;
++    const auto actor = seatActor(pedTicket);
++    return actor && g_vehicleOps->unseat(*v,*actor,!pedTicket);
++}
++VH_API BOOL remotePedSubmit(uint64_t ticket, uint64_t model, Vector3 p, float heading) {
++    auto owner = reservationCaller();
++    msix_rt_pose pose{};
++    return owner && (!g_titleBackend || residentWorldReady()) && g_remotePeds.state(owner,ticket) == VhPedState::reserved &&
++        remotePose(p,heading,pose) && g_remotePeds.submit(ticket,model,pose);
++}
++VH_API BOOL remotePedModel(uint64_t ticket, uint64_t* model) {
++    if (!model) return FALSE;
++    *model=0;
++    const auto owner=reservationCaller();
++    if (!owner || (g_titleBackend && !residentWorldReady())) return FALSE;
++    auto entity=g_remotePeds.entity(owner,ticket);
++    return entity && readOwnedPedModel(ResidentPedOps::toEntity(*entity),*model);
++}
++VH_API BOOL remotePedKitState(uint64_t ticket, uint32_t kit, uint32_t* state) {
++    if (!state) return FALSE;
++    *state=0;
++    const auto owner=reservationCaller();
++    if (!owner || (g_titleBackend && !residentWorldReady())) return FALSE;
++    const auto entity=g_remotePeds.entity(owner,ticket);
++    return entity && readOwnedPedKit(ResidentPedOps::toEntity(*entity),kit,*state);
++}
++VH_API BOOL remotePedVisual(uint64_t ticket, BOOL repair, VhPedVisual* out) {
++    auto owner=reservationCaller();
++    if (!owner || !out || (g_titleBackend && !residentWorldReady())) return FALSE;
++    auto entity=g_remotePeds.entity(owner,ticket);
++    return entity && readOwnedPedVisual(ResidentPedOps::toEntity(*entity),repair!=FALSE,*out);
++}
++VH_API BOOL remotePedJump(uint64_t ticket, BOOL request, int* observed) {
++    const auto owner=reservationCaller();
++    if (!owner || !observed || (g_titleBackend && !residentWorldReady())) return FALSE;
++    const auto entity=g_remotePeds.entity(owner,ticket);
++    return entity && jumpOwnedPed(ResidentPedOps::toEntity(*entity),request!=FALSE,*observed);
++}
++VH_API BOOL remotePedDrive(uint64_t ticket,int command,Vector3 goal,float heading,float blend,VhDriveState* state) {
++    auto owner=reservationCaller();
++    if (!owner || !state || (g_titleBackend && !residentWorldReady())) return FALSE;
++    auto e=g_remotePeds.entity(owner,ticket);
++    return e && driveOwnedPed(ResidentPedOps::toEntity(*e),command,goal,heading,blend,*state);
++}
++VH_API BOOL remotePedGait(uint64_t ticket, int level, int* walk, int* run) {
++    auto owner=reservationCaller();
++    if (!owner || !walk || !run || level<0 || level>2 || (g_titleBackend && !residentWorldReady())) return FALSE;
++    auto entity=g_remotePeds.entity(owner,ticket);
++    return entity && applyOwnedPedGait(ResidentPedOps::toEntity(*entity),level,*walk,*run);
++}
++VH_API BOOL remotePedReadPose(uint64_t ticket, Vector3* p, float* h) {
++    auto owner=reservationCaller();
++    if (!owner || !p || !h || (g_titleBackend && !residentWorldReady())) return FALSE;
++    auto e=g_remotePeds.entity(owner,ticket);
++    return e && readOwnedPedPose(ResidentPedOps::toEntity(*e),*p,*h);
++}
++VH_API BOOL remotePedHandle(uint64_t ticket, Ped* out) {
++    if (!out) return FALSE;
++    *out = Ped{};
++    auto owner=reservationCaller();
++    if (!owner || (g_titleBackend && !residentWorldReady())) return FALSE;
++    auto e=g_remotePeds.entity(owner,ticket);
++    if (!e) return FALSE;
++    const Entity ped=ResidentPedOps::toEntity(*e);
++    if (!ped.valid()) return FALSE;
++    *out = ped;
++    return TRUE;
++}
++VH_API BOOL remotePedPresent(uint64_t ticket, Vector3 p, float heading) {
++    auto owner = reservationCaller();
++    if (!owner || (g_titleBackend && !residentWorldReady())) return FALSE;
++    auto state = g_remotePeds.state(owner,ticket);
++    msix_rt_pose pose{};
++    return (state == VhPedState::submitted || state == VhPedState::owned) &&
++        remotePose(p,heading,pose) && g_remotePeds.present(ticket,pose);
++}
++VH_API BOOL remotePedBackendAvailable() { return reservationCaller() && g_remotePeds.available(); }
++VH_API BOOL remotePedCountsV1(VhRemoteCounts* counts) {
++    if (!counts || !reservationCaller()) return FALSE;
++    *counts = g_remotePeds.counts();
++    return TRUE;
++}
++
+ VH_API void scriptRegister(HMODULE module, void (*main)()) {
+     std::lock_guard<std::mutex> lock(g_scriptsLock);
+     g_pending.push_back(new Script{module, main});
+@@ -687,6 +962,7 @@ uint64_t g_ret[16];
+ int g_argc;
+ uint64_t g_id;
+ int g_lastFault;
++thread_local VHCallStatus t_callStatus = VHCallStatus::NoResult;
+ std::unordered_map<uint64_t, bool> g_warned;
+ 
+ void warnOnce(uint64_t id, const char* what) {
+@@ -695,17 +971,111 @@ void warnOnce(uint64_t id, const char* what) {
+     vhLog("native 0x%016llX: %s", static_cast<unsigned long long>(id), what);
+ }
+ 
++// Where the last faulted native faulted (image-relative when inside the game) and what it touched, for the log.
++uint64_t g_faultAt, g_faultAddress;
++int noteFault(EXCEPTION_POINTERS* info) {
++    g_faultAt = g_faultAddress = 0;
++    if (info && info->ExceptionRecord) {
++        g_faultAt = reinterpret_cast<uint64_t>(info->ExceptionRecord->ExceptionAddress);
++        if (info->ExceptionRecord->NumberParameters >= 2) g_faultAddress = info->ExceptionRecord->ExceptionInformation[1];
++    }
++    return EXCEPTION_EXECUTE_HANDLER;
++}
++
+ int callHandler(void* handler, NativeContext* ctx) {
+     __try {
+         reinterpret_cast<Handler>(handler)(ctx);
+         return 0;
+-    } __except (EXCEPTION_EXECUTE_HANDLER) {
++    } __except (noteFault(GetExceptionInformation())) {
+         return static_cast<int>(GetExceptionCode());
+     }
+ }
++
++// The game's lock around script natives (GTA VI 1.0.2.1). Most native stubs are lock(global); body; unlock(global)
++// with one global for all (RVA 0x0AAD44E0; lock 0x4B40, recursive, owned by the game's thread number at TLS+0x1454;
++// unlock 0x04D9DAB0). A fault in a body, caught above, unwinds past the unlock: the lock stays with the script thread's
++// fibers, the game's own script thread waits for it in its next native and no frame is ever begun again (2026-12-24
++// 05:51:54, GET_CLOSEST_OBJECT_OF_TYPE; 2026-12-17 23:34:50, GET_CLOSEST_VEHICLE). After a fault the lock is given back
++// with the game's own unlock: the levels the faulted call took, never one the thread held before it. Only on the build the addresses are from (PE
++// stamp, image size, the first bytes of lock and unlock, and a stub's own reference to the global).
++namespace nativelock {
++constexpr uint32_t kBuild = 1794606036u, kImageSize = 0x0B06D000u;
++constexpr uint64_t kLock = 0x0AAD44E0, kAcquire = 0x00004B40, kUnlock = 0x04D9DAB0, kStub = 0x04C132F0, kThreadNumber = 0x1454;
++constexpr unsigned char kAcquireHead[16] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x8B, 0x69, 0x1C, 0x48};
++constexpr unsigned char kUnlockHead[16] = {0x48, 0x8B, 0x01, 0xFF, 0x49, 0x10, 0x75, 0x2A, 0x49, 0xB8, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF};
++constexpr unsigned char kStubHead[19] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x50, 0x83, 0x79, 0x10, 0x00, 0x48, 0x89, 0xCE, 0x78, 0x5A, 0x48, 0x8D, 0x3D};
++int g_state;  // 0 unchecked, 1 usable, -1 not this build
++
++bool bound(const uint8_t* base) {
++    __try {
++        const uint32_t pe = *reinterpret_cast<const uint32_t*>(base + 0x3C);
++        if (pe < 0x40 || pe > 0x1000) return false;
++        if (*reinterpret_cast<const uint32_t*>(base + pe + 8) != kBuild) return false;
++        if (*reinterpret_cast<const uint32_t*>(base + pe + 0x18 + 0x38) != kImageSize) return false;
++        if (memcmp(base + kAcquire, kAcquireHead, sizeof kAcquireHead) || memcmp(base + kUnlock, kUnlockHead, sizeof kUnlockHead) ||
++            memcmp(base + kStub, kStubHead, sizeof kStubHead))
++            return false;
++        const int32_t disp = *reinterpret_cast<const int32_t*>(base + kStub + sizeof kStubHead);
++        return int64_t(kStub + sizeof kStubHead + 4) + disp == int64_t(kLock);
++    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
++}
++
++// The levels this thread holds now: the lock's depth (dword at +0x10: the lock sets it to 1 when it takes the lock,
++// counts it up for its owner and the unlock counts it down) when its owner (the high half of the first qword) is this
++// thread's number, else 0. -1: not readable. Five loads, no call: this runs before every native.
++int held(const uint8_t* base) {
++    __try {
++        const auto* blocks = reinterpret_cast<const uint64_t*>(__readgsqword(0x58));
++        if (!blocks || !blocks[0]) return 0;
++        const uint32_t me = *reinterpret_cast<const uint32_t*>(blocks[0] + kThreadNumber);
++        if (me == 0xFFFFFFFFu) return 0;
++        if (uint32_t(*reinterpret_cast<const volatile uint64_t*>(base + kLock) >> 32) != me) return 0;
++        return int(*reinterpret_cast<const volatile uint32_t*>(base + kLock + 0x10));
++    } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
++}
++
++// Before a native: the levels this thread holds (-1: this build is not known, or not readable: nothing is given back).
++int before() {
++    uint8_t* base = gameBase();
++    if (!base) return -1;
++    if (!g_state) {
++        g_state = bound(base) ? 1 : -1;
++        if (g_state < 0) vhLog("native lock: not this game build: a faulted native can leave the game's script lock held (the game then freezes)");
++        else vhLog("native lock: ready; this thread holds %d level(s) of the game's script lock before its first native", held(base));
++    }
++    return g_state > 0 ? held(base) : -1;
++}
++
++// After a faulted native: only the levels the call itself took are given back, with the game's own unlock, down to
++// what the thread held before it. A level from outside the call (an outer native, the game above this fiber) stays.
++// Returns the levels given back, -1 when the lock could not be read or an unlock faulted.
++int giveBack(uint8_t* base, int keep) {
++    int levels = 0;
++    __try {
++        for (; levels < 8; ++levels) {
++            const int now = held(base);
++            if (now < 0) return -1;
++            if (now <= keep) break;
++            reinterpret_cast<void (*)(void*)>(base + kUnlock)(base + kLock);
++        }
++    } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
++    return levels;
++}
++
++void afterFault(uint64_t id, int keep) {
++    if (g_state <= 0 || keep < 0) return;
++    const int levels = giveBack(gameBase(), keep);
++    if (levels > 0)
++        vhLog("native 0x%016llX: its fault left the game's script lock held: %d level(s) given back, %d kept from before the call (the game would have frozen)",
++              static_cast<unsigned long long>(id), levels, keep);
++    else if (levels < 0)
++        vhLog("native 0x%016llX: the game's script lock could not be read or given back after its fault", static_cast<unsigned long long>(id));
++}
++}  // namespace nativelock
+ }  // namespace
+ 
+ VH_API void nativeInit(uint64_t id) {
++    t_callStatus = VHCallStatus::NoResult;
+     g_id = id;
+     g_argc = 0;
+ }
+@@ -718,25 +1088,38 @@ VH_API uint64_t* nativeCall() {
+     memset(g_ret, 0, sizeof(g_ret));
+     g_lastFault = 0;
+     if (GetCurrentThreadId() != g_tickThread || !g_current) {
++        t_callStatus = VHCallStatus::OutsideScript;
+         warnOnce(g_id, "called outside a script fiber: refused");
+         return g_ret;
+     }
+     auto it = g_natives.find(g_id);
+     if (it == g_natives.end()) {
++        t_callStatus = VHCallStatus::Unavailable;
+         warnOnce(g_id, "not in this game build");
+         return g_ret;
+     }
+     NativeContext ctx{g_args, g_ret, g_argc, 4};
++    const int lockHeld = nativelock::before();
+     if (int code = callHandler(it->second, &ctx)) {
+-        char msg[64];
+-        snprintf(msg, sizeof(msg), "faulted (0x%08X)", static_cast<unsigned>(code));
++        char msg[160];
++        // Where: image-relative when it is inside the game (its stub and body are there), else the raw address.
++        const uint64_t base = reinterpret_cast<uint64_t>(gameBase());
++        const bool inGame = base && g_faultAt >= base && g_faultAt - base < 0x10000000ull;
++        snprintf(msg, sizeof(msg), "faulted (0x%08X) at %s0x%llX touching 0x%llX", static_cast<unsigned>(code), inGame ? "game+" : "",
++                 static_cast<unsigned long long>(inGame ? g_faultAt - base : g_faultAt), static_cast<unsigned long long>(g_faultAddress));
+         warnOnce(g_id, msg);
++        nativelock::afterFault(g_id, lockHeld);
+         memset(g_ret, 0, sizeof(g_ret));
+         g_lastFault = code;
++        t_callStatus = VHCallStatus::Faulted;
++    } else {
++        t_callStatus = VHCallStatus::Returned;
+     }
+     return g_ret;
+ }
+ 
++VH_API VHCallStatus nativeLastCallStatus() { return t_callStatus; }
++
+ int nativeLastFault() { return g_lastFault; }
+ 
+ VH_API BOOL nativeExists(uint64_t id) { return g_natives.count(id) ? TRUE : FALSE; }
+diff --git a/src/input.cpp b/src/input.cpp
+index 3c8c6b6c032a17d5032222aab7dac17bbd97c774..9c5029979d284acb300fedab3e1a8550dd69cbc2 100644
+--- a/src/input.cpp
++++ b/src/input.cpp
+@@ -38,7 +38,10 @@ SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) ? 0 : g_key(vk);
+ 
+ DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
+     DWORD r = g_pad(slot, state);
+-    if (r == ERROR_SUCCESS && state && blocked(VH_BLOCK_PAD_NAV)) state->Gamepad.wButtons &= ~kPadNav;
++    if (r == ERROR_SUCCESS && state) {
++        if (blocked(VH_BLOCK_PAD_ALL)) state->Gamepad = {};
++        else if (blocked(VH_BLOCK_PAD_NAV)) state->Gamepad.wButtons &= ~kPadNav;
++    }
+     return r;
+ }
+ 
+diff --git a/src/overlay.cpp b/src/overlay.cpp
+index d4c92e8663b04dfc370a34d29bd322dd07a2c58d..0891ae6a410869a22a83e207126c650b5ee104da 100644
+--- a/src/overlay.cpp
++++ b/src/overlay.cpp
+@@ -2,11 +2,12 @@
+ // notifications (showNotification).
+ //
+ // GTA VI's scripts have no drawing natives (its UI is data-bound), so ViceHook
+-// draws on its own: a click-through, layered, topmost window owned by the
+-// game window, painted with Direct2D/DirectWrite into a premultiplied DIB and
+-// shown with UpdateLayeredWindow. VIctory runs borderless (never exclusive
+-// full screen), so the window shows above the game. It is hidden whenever the
+-// draw list is empty, so it costs nothing while no menu is open.
++// draws on its own: a click-through, layered, topmost window without an owner,
++// painted with Direct2D/DirectWrite into a premultiplied DIB and shown with
++// UpdateLayeredWindow over whichever of the game's windows is in front (see
++// overlay_pick.h for hosts that letterbox). VIctory runs borderless (never
++// exclusive full screen), so the window shows above the game. It is hidden
++// whenever the draw list is empty, so it costs nothing while no menu is open.
+ #define VICEHOOK_BUILDING
+ #include <windows.h>
+ #include <d2d1.h>
+@@ -19,6 +20,7 @@
+ #include <vector>
+ 
+ #include "core.h"
++#include "overlay_pick.h"
+ #include "../sdk/inc/main.h"
+ 
+ #pragma comment(lib, "d2d1.lib")
+@@ -44,6 +46,7 @@ std::mutex g_lock;
+ std::vector<Item> g_building;   // script thread
+ std::vector<Item> g_published;  // read by the overlay thread
+ bool g_dirty;
++ULONGLONG g_lastScriptFrame;  // protected by g_lock, including unchanged draw lists
+ HANDLE g_wake;
+ 
+ // Textures: paths from createTexture (any thread), decoded on the overlay thread.
+@@ -70,23 +73,74 @@ std::wstring wide(const char* utf8) {
+     return s;
+ }
+ 
+-HWND findGameWindow() {
+-    struct Best { HWND hwnd; long area; } best{nullptr, 0};
++using overlay_pick::Win;
++
++Win snapshot(HWND h, DWORD pid) {
++    Win w;
++    w.hwnd = reinterpret_cast<uintptr_t>(h);
++    DWORD p = 0;
++    GetWindowThreadProcessId(h, &p);
++    w.ours = p == pid;
++    if (!w.ours) return w;
++    wchar_t cls[64]{};
++    GetClassNameW(h, cls, 64);
++    w.cls = cls;
++    w.visible = IsWindowVisible(h) != 0;
++    w.iconic = IsIconic(h) != 0;
++    w.toolWindow = (GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0;
++    w.owned = GetWindow(h, GW_OWNER) != nullptr;
++    RECT r{};
++    GetWindowRect(h, &r);
++    w.left = r.left;
++    w.top = r.top;
++    w.right = r.right;
++    w.bottom = r.bottom;
++    RECT c{};
++    GetClientRect(h, &c);
++    w.clientW = c.right - c.left;
++    w.clientH = c.bottom - c.top;
++    return w;
++}
++
++// The top-level windows of the game's process, in Z order.
++std::vector<Win> gameWindows(DWORD pid) {
++    struct Ctx { DWORD pid; std::vector<Win> wins; } ctx{pid, {}};
+     EnumWindows([](HWND h, LPARAM p) -> BOOL {
+-        DWORD pid = 0;
+-        GetWindowThreadProcessId(h, &pid);
+-        if (pid != GetCurrentProcessId() || !IsWindowVisible(h)) return TRUE;
+-        wchar_t cls[64];
+-        GetClassNameW(h, cls, 64);
+-        if (wcscmp(cls, L"ConsoleWindowClass") == 0 || wcscmp(cls, L"ViceHookOverlay") == 0) return TRUE;
+-        RECT r;
+-        GetClientRect(h, &r);
+-        long area = (r.right - r.left) * (r.bottom - r.top);
+-        auto b = reinterpret_cast<Best*>(p);
+-        if (area > b->area) *b = {h, area};
++        auto c = reinterpret_cast<Ctx*>(p);
++        DWORD owner = 0;
++        GetWindowThreadProcessId(h, &owner);
++        if (owner == c->pid) c->wins.push_back(snapshot(h, c->pid));
+         return TRUE;
+-    }, reinterpret_cast<LPARAM>(&best));
+-    return best.hwnd;
++    }, reinterpret_cast<LPARAM>(&ctx));
++    return ctx.wins;
++}
++
++// The game's windows above the overlay in Z order, nearest first.
++std::vector<Win> gameWindowsAbove(HWND overlay, DWORD pid) {
++    std::vector<Win> above;
++    int walked = 0;
++    for (HWND h = GetWindow(overlay, GW_HWNDPREV); h && walked < 1024; h = GetWindow(h, GW_HWNDPREV), ++walked) {
++        DWORD owner = 0;
++        GetWindowThreadProcessId(h, &owner);
++        if (owner == pid) above.push_back(snapshot(h, pid));
++    }
++    return above;
++}
++
++// Physical pixels, so the overlay lines up with a per-monitor-DPI game window (VODKA places its window in
++// a Per-Monitor v2 scope) on any scaling and on a second monitor. An empty overlay-legacy-dpi.txt beside
++// ViceHook.dll keeps the process's own DPI awareness.
++void overlayDpiAware() {
++    if (GetFileAttributesW((vhDir() + L"\\overlay-legacy-dpi.txt").c_str()) != INVALID_FILE_ATTRIBUTES) {
++        vhLog("overlay: overlay-legacy-dpi.txt found, the process's DPI awareness is kept");
++        return;
++    }
++    using SetCtx = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
++    auto set = reinterpret_cast<SetCtx>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext"));
++    if (set && set(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2))
++        vhLog("overlay: per-monitor DPI aware (physical pixels)");
++    else
++        vhLog("overlay: per-monitor DPI awareness unavailable, the process's own is kept");
+ }
+ 
+ D2D1_COLOR_F colour(uint32_t rgba) {
+@@ -171,6 +225,7 @@ void paint(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, c
+ }
+ 
+ DWORD WINAPI overlayThread(void*) {
++    overlayDpiAware();  // before any window is made: a window takes its thread's DPI awareness
+     WNDCLASSW wc{};
+     wc.lpfnWndProc = DefWindowProcW;
+     wc.hInstance = GetModuleHandleW(nullptr);
+@@ -198,74 +253,146 @@ DWORD WINAPI overlayThread(void*) {
+     }
+     rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+ 
+-    HWND overlay = nullptr, owner = nullptr;
++    // The overlay has no owner window: it covers whichever of the game's windows is in front, decided on
++    // every pass while something is drawn, and is raised above the game's own windows whenever one of them
++    // (VODKA's topmost game window when letterboxed) covers it.
++    HWND overlay = nullptr, target = nullptr;
++    const DWORD pid = GetCurrentProcessId();
+     HDC mem = CreateCompatibleDC(nullptr);
+     HBITMAP dib = nullptr;
+     int dibW = 0, dibH = 0;
+     bool shown = false;
++    POINT lastOrg{0, 0};
+     std::vector<Item> items;
++    std::vector<uintptr_t> skipLogged;  // windows already logged as not covered
++    std::string lastHidden;
++    uintptr_t lastRaisedOver = 0;
++    unsigned raises = 0;
++    auto hide = [&] {
++        if (shown && overlay) ShowWindow(overlay, SW_HIDE);
++        shown = false;
++    };
+ 
+     for (;;) {
+-        WaitForSingleObject(g_wake, 250);
++        WaitForSingleObject(g_wake, shown ? 100 : 250);
+         MSG m;
+         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
+-        bool dirty;
++        bool dirty, stale;
+         {
+             std::lock_guard<std::mutex> lock(g_lock);
++            stale = !g_lastScriptFrame || GetTickCount64() - g_lastScriptFrame > 1500;
+             dirty = g_dirty;
+             g_dirty = false;
+             if (dirty) items = g_published;
+         }
+-        if (!owner || !IsWindow(owner)) {
+-            owner = findGameWindow();
+-            if (overlay) DestroyWindow(overlay);
+-            overlay = nullptr;
+-            if (!owner) continue;
++        if (items.empty()) {  // nothing to draw: no window work at all
++            hide();
++            lastHidden.clear();
++            continue;
++        }
++
++        HWND fg = GetForegroundWindow();
++        auto wins = gameWindows(pid);
++        auto pick = overlay_pick::pickGameWindow(wins, reinterpret_cast<uintptr_t>(fg),
++                                                 reinterpret_cast<uintptr_t>(target));
++        if (reinterpret_cast<HWND>(pick.hwnd) != target) {
++            target = reinterpret_cast<HWND>(pick.hwnd);
++            for (auto& w : wins) {
++                const wchar_t* skip = overlay_pick::skipReason(w);
++                if (!skip || std::find(skipLogged.begin(), skipLogged.end(), w.hwnd) != skipLogged.end()) continue;
++                skipLogged.push_back(w.hwnd);
++                vhLog("overlay: not covering window %p (%ls, %ldx%ld): %ls", reinterpret_cast<void*>(w.hwnd),
++                      w.cls.c_str(), w.right - w.left, w.bottom - w.top, skip);
++            }
++            for (auto& w : wins)
++                if (w.hwnd == pick.hwnd)
++                    vhLog("overlay: covering window %p (%ls, client %ldx%ld at %ld,%ld; %s)", target, w.cls.c_str(),
++                          w.clientW, w.clientH, w.left, w.top, overlay_pick::whyName(pick.why));
++            if (!target) vhLog("overlay: no game window to cover (%zu windows in the process)", wins.size());
++            lastRaisedOver = 0;
++        }
++        DWORD fgPid = 0;
++        if (fg) GetWindowThreadProcessId(fg, &fgPid);
++        const char* why =
++            overlay_pick::hiddenReason(stale, false, reinterpret_cast<uintptr_t>(target), target && IsIconic(target),
++                                       fg && fgPid == pid);
++        if (why) {
++            hide();
++            if (lastHidden != why) {
++                lastHidden = why;
++                vhLog("overlay: a menu is drawn but not shown: %s", why);
++            }
++            continue;
++        }
++        lastHidden.clear();
++
++        if (!overlay) {
+             overlay = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
+                                           WS_EX_TOPMOST,
+-                                      L"ViceHookOverlay", L"ViceHook", WS_POPUP, 0, 0, 1, 1, owner, nullptr,
++                                      L"ViceHookOverlay", L"ViceHook", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
+                                       wc.hInstance, nullptr);
+             shown = false;
+-            vhLog("overlay: on window %p", owner);
++            if (!overlay) {
++                vhLog("overlay: could not create the window (error %lu)", GetLastError());
++                continue;
++            }
++            vhLog("overlay: ready (window %p, no owner)", overlay);
+         }
+-        if (items.empty() || IsIconic(owner) || GetForegroundWindow() != owner) {
+-            if (shown) ShowWindow(overlay, SW_HIDE);
+-            shown = false;
+-            continue;
+-        }
+-        RECT cr;
+-        GetClientRect(owner, &cr);
++
++        RECT cr{};
++        GetClientRect(target, &cr);
+         POINT org{0, 0};
+-        ClientToScreen(owner, &org);
++        ClientToScreen(target, &org);
+         int w = cr.right, h = cr.bottom;
+         if (w <= 0 || h <= 0) continue;
+         // Repaint on a new list, on coming back into view, or when the window moved or resized.
+-        static POINT lastOrg;
+         bool moved = org.x != lastOrg.x || org.y != lastOrg.y || w != dibW || h != dibH;
+         lastOrg = org;
+-        if (!dirty && shown && !moved) continue;
+-        if (w != dibW || h != dibH) {
+-            if (dib) DeleteObject(dib);
+-            BITMAPINFO bi{};
+-            bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+-            void* bits = nullptr;
+-            dib = CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+-            SelectObject(mem, dib);
+-            dibW = w;
+-            dibH = h;
++        if (dirty || !shown || moved) {
++            if (w != dibW || h != dibH) {
++                if (dib) DeleteObject(dib);
++                BITMAPINFO bi{};
++                bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
++                void* bits = nullptr;
++                dib = CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
++                SelectObject(mem, dib);
++                dibW = w;
++                dibH = h;
++            }
++            RECT all{0, 0, w, h};
++            rt->BindDC(mem, &all);
++            rt->BeginDraw();
++            paint(rt, dw, wic, items, w, h);
++            rt->EndDraw();
++
++            POINT src{0, 0};
++            SIZE size{w, h};
++            BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
++            if (!UpdateLayeredWindow(overlay, nullptr, &org, &size, mem, &src, 0, &blend, ULW_ALPHA)) {
++                vhLog("overlay: drawing failed (error %lu), making the window again", GetLastError());
++                DestroyWindow(overlay);
++                overlay = nullptr;
++                shown = false;
++                continue;
++            }
++            if (!shown) ShowWindow(overlay, SW_SHOWNOACTIVATE);
++            shown = true;
++        }
++
++        // Raised only when one of the game's windows lies over it, so it never fights other apps' overlays.
++        RECT orc{};
++        GetWindowRect(overlay, &orc);
++        auto above = gameWindowsAbove(overlay, pid);
++        if (auto* over = overlay_pick::coveredAbove(above, orc.left, orc.top, orc.right, orc.bottom)) {
++            SetWindowPos(overlay, HWND_TOPMOST, 0, 0, 0, 0,
++                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
++            ++raises;
++            if (over->hwnd != lastRaisedOver || raises % 100 == 0) {
++                vhLog("overlay: raised above window %p (%ls), %u raises so far", reinterpret_cast<void*>(over->hwnd),
++                      over->cls.c_str(), raises);
++                lastRaisedOver = over->hwnd;
++            }
+         }
+-        RECT all{0, 0, w, h};
+-        rt->BindDC(mem, &all);
+-        rt->BeginDraw();
+-        paint(rt, dw, wic, items, w, h);
+-        rt->EndDraw();
+-
+-        POINT src{0, 0};
+-        SIZE size{w, h};
+-        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+-        UpdateLayeredWindow(overlay, nullptr, &org, &size, mem, &src, 0, &blend, ULW_ALPHA);
+-        if (!shown) ShowWindow(overlay, SW_SHOWNOACTIVATE);
+-        shown = true;
+     }
+ }
+ 
+@@ -297,6 +424,7 @@ void overlayToasts() {
+ 
+ void overlayEndFrame() {
+     std::lock_guard<std::mutex> lock(g_lock);
++    g_lastScriptFrame = GetTickCount64();
+     if (g_building == g_published) return;  // nothing changed: no repaint
+     g_published.swap(g_building);
+     g_dirty = true;
+diff --git a/src/overlay_pick.h b/src/overlay_pick.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..69f34bdd47681de3803a0e766e9af24bbbe6b6bf
+--- /dev/null
++++ b/src/overlay_pick.h
+@@ -0,0 +1,99 @@
++#pragma once
++// Which of the game's windows the overlay covers, and whether something of the game's lies above it.
++// Pure functions over window snapshots so they can be tested without windows (tests/overlaypicktest.cpp).
++//
++// Hosts that letterbox a borderless game (VODKA 0.7.5 with a 16:9 picture on a 16:10 monitor, ultrawide, ...)
++// show the game in a smaller window over a full-monitor black `larp-backdrop` tool window, and promote the
++// game window to HWND_TOPMOST when it is activated. The biggest window of the process is then the backdrop,
++// which is never the foreground window, and the topmost game window can sit above the overlay.
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace overlay_pick {
++
++struct Win {
++    uintptr_t hwnd = 0;
++    std::wstring cls;
++    bool visible = false;
++    bool iconic = false;
++    bool toolWindow = false;  // WS_EX_TOOLWINDOW
++    bool owned = false;       // has an owner window
++    bool ours = false;        // belongs to the game's process
++    long left = 0, top = 0, right = 0, bottom = 0;  // window rectangle, screen pixels
++    long clientW = 0, clientH = 0;
++};
++
++// Why a window of the game's process is not a candidate, or nullptr when it is one.
++inline const wchar_t* skipReason(const Win& w) {
++    if (!w.ours) return L"another process";
++    if (!w.visible) return L"hidden";
++    if (w.cls == L"ConsoleWindowClass" || w.cls == L"ViceHookOverlay") return L"console or overlay";
++    if (w.cls == L"larp-backdrop") return L"letterbox backdrop";
++    if (w.toolWindow) return L"tool window";
++    if (w.owned) return L"owned window";
++    if (w.clientW <= 0 || w.clientH <= 0) return L"zero size";
++    return nullptr;
++}
++
++enum class Why { None, Foreground, Kept, Largest };
++
++inline const char* whyName(Why why) {
++    switch (why) {
++    case Why::Foreground: return "foreground";
++    case Why::Kept: return "kept";
++    case Why::Largest: return "largest";
++    default: return "none";
++    }
++}
++
++struct Pick {
++    uintptr_t hwnd = 0;
++    Why why = Why::None;
++};
++
++// The foreground window when it is a candidate; else the current one while it still is; else the biggest.
++inline Pick pickGameWindow(const std::vector<Win>& wins, uintptr_t foreground, uintptr_t current) {
++    const Win* fg = nullptr;
++    const Win* cur = nullptr;
++    const Win* big = nullptr;
++    for (auto& w : wins) {
++        if (skipReason(w)) continue;
++        if (w.hwnd == foreground) fg = &w;
++        if (w.hwnd == current) cur = &w;
++        if (!big || static_cast<long long>(w.clientW) * w.clientH > static_cast<long long>(big->clientW) * big->clientH)
++            big = &w;
++    }
++    if (fg) return {fg->hwnd, Why::Foreground};
++    if (cur) return {cur->hwnd, Why::Kept};
++    if (big) return {big->hwnd, Why::Largest};
++    return {};
++}
++
++// Why a drawn menu is not shown, or nullptr when it is shown. `gameInFront`: the foreground window belongs
++// to the game's process (the game window, the backdrop, any other of its windows), not only the one covered.
++inline const char* hiddenReason(bool stale, bool empty, uintptr_t target, bool targetIconic, bool gameInFront) {
++    if (empty) return "nothing drawn";
++    if (stale) return "no script frame for 1.5 s";
++    if (!target) return "no game window found";
++    if (targetIconic) return "game window minimized";
++    if (!gameInFront) return "another app is in front";
++    return nullptr;
++}
++
++inline bool intersects(const Win& a, long l, long t, long r, long b) {
++    return a.left < r && l < a.right && a.top < b && t < a.bottom;
++}
++
++// `above` lists the windows above the overlay in Z order (nearest first). The overlay needs raising when a
++// visible window of the game's process, other than the overlay, overlaps its rectangle: VODKA's topmost game
++// window or backdrop. Other apps' windows are left alone, so the overlay does not fight their own overlays.
++inline const Win* coveredAbove(const std::vector<Win>& above, long l, long t, long r, long b) {
++    for (auto& w : above) {
++        if (!w.ours || !w.visible || w.iconic || w.cls == L"ViceHookOverlay") continue;
++        if (intersects(w, l, t, r, b)) return &w;
++    }
++    return nullptr;
++}
++
++}  // namespace overlay_pick
+diff --git a/src/remote_ops.cpp b/src/remote_ops.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..64634dce71c172d33696669b9f0bb2767e75b408
+--- /dev/null
++++ b/src/remote_ops.cpp
+@@ -0,0 +1,325 @@
++// Resident title-facing operations for remote peds (SixM). See remote_ops.h and docs/REMOTE_PEDS.md.
++#define VICEHOOK_BUILDING
++#include "remote_ops.h"
++
++#include <cmath>
++#include <cstring>
++
++#include "core.h"
++#include "../sdk/inc/nativecaller.h"
++
++namespace {
++
++// Native ids (the handlers' own 64-bit ids; names and evidence in docs/REMOTE_PEDS.md).
++constexpr uint64_t kDoesEntityExist = 0xD1F0E9882BD42914ull;            // BOOL (Entity)
++constexpr uint64_t kDeletePed = 0x066C9A3A33F10EBFull;                  // void (Any* handle)
++constexpr uint64_t kDeleteEntity = 0x42E65B68B32C7387ull;               // void (Any* handle)
++constexpr uint64_t kSetEntityAsMissionEntity = 0xF7D1A79123E63D77ull;   // void (Entity, BOOL, BOOL)
++constexpr uint64_t kDoesEntityBelongToThisScript = 0x341ECCCD9DD4E67Full; // BOOL (Entity)
++constexpr uint64_t kSetEntityCoordsNoOffset = 0x53E25C7ADC65CCAEull;    // Entity origin, eight argument cells
++constexpr uint64_t kSetEntityHeading = 0xBA3B9AE430D463F9ull;           // void (Entity, float)
++constexpr uint64_t kFreezeEntityPosition = 0x294E68AB82610485ull;       // void (Entity, BOOL)
++constexpr uint64_t kSetEntityInvincible = 0x3BD903475A3C78C9ull;        // void (Entity, BOOL)
++
++bool returned() { return nativeLastCallStatus() == VHCallStatus::Returned; }
++
++template <typename... A>
++bool call(uint64_t id, A... args) {
++    nativeInit(id);
++    (vh::push(args), ...);
++    nativeCall();
++    return returned();
++}
++
++Vector3 toVector(const msix_rt_pose& pose) {
++    Vector3 v;
++    v.x = static_cast<float>(pose.position.x);
++    v.y = static_cast<float>(pose.position.y);
++    v.z = static_cast<float>(pose.position.z);
++    return v;
++}
++
++void logOnce(bool& flag, const char* what) {
++    if (flag) return;
++    flag = true;
++    vhLog("remote peds: %s", what);
++}
++bool owned(Entity e) {
++    const auto player=vh::invoke<Entity>(0x6471F11FF69D8A77ull);
++    if (!returned() || !player.valid() || player==e) return false;
++    nativeInit(kDoesEntityBelongToThisScript);
++    vh::push(e);
++    const auto* result = nativeCall();
++    return returned() && (result[0] & 0xFF) != 0;
++}
++bool g_warnedNotOwned, g_warnedExistsUnknown, g_warnedMoveFault, g_warnedMission;
++
++}  // namespace
++
++float ResidentPedOps::headingRadians(const msix_rt_pose& pose) {
++    const auto& q = pose.orientation;
++    const double theta = std::atan2(2.0 * (double(q.w) * q.z + double(q.x) * q.y),
++                                    1.0 - 2.0 * (double(q.y) * q.y + double(q.z) * q.z));
++    return static_cast<float>(theta);
++}
++
++msix::rt::Result<c006::HostTask> ResidentPedOps::begin_create(std::string_view, const msix_rt_pose& pose,
++                                                              uint64_t asset) noexcept {
++    if (!asset) return msix::rt::Status(msix::rt::Errc::invalid_argument, "remote ped: no model key");
++    ++counts_.creations;
++    const uint64_t task = tasks_.beginPed(asset, toVector(pose), headingRadians(pose));
++    if (!task) return msix::rt::Status(msix::rt::Errc::unsupported, "remote ped: creation refused");
++    return c006::HostTask{task};
++}
++
++c006::TaskStatus ResidentPedOps::poll(c006::HostTask task) noexcept {
++    c006::TaskStatus st;
++    Entity ped;
++    const int r = tasks_.poll(task.id, &ped);
++    if (r == 0) return st;  // running
++    if (r != 1 || !ped.valid()) {
++        ++counts_.failures;
++        st.state = c006::TaskState::failed;
++        st.reason = r == 3 ? MSIX_RT_E_STALE_HANDLE : MSIX_RT_E_INTERNAL;
++        return st;
++    }
++    ++counts_.completions;
++    // Take ownership and keep it kinematic (ABI 7.3: no AI, physics authority or persistence acts on it).
++    // Each call is checked; a native that did not return is logged once and the ped is still reported.
++    if (!owned(ped)) {
++        // Keep the result tracked for checked retirement, without claiming it.
++        st.state = c006::TaskState::completed;
++        st.entity = fromEntity(ped);
++        return st;
++    }
++    // Only the independently owned replica gets this policy. Scripted travel retains physics.
++    const bool blocked = call(0x9268240B607556B2ull, ped, TRUE);
++    const bool protectedReplica = call(kSetEntityInvincible, ped, TRUE);
++    vhLog("SixM owned_policy task=%llu block_events_returned=%d protect_returned=%d",
++          task.id, int(blocked), int(protectedReplica));
++    const auto model = vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, ped);
++    if (returned())
++        vhLog("SixM owned_model task=%llu key=%016llX", task.id, model);
++    if (cfg_.markMissionEntity && !call(kSetEntityAsMissionEntity, ped, TRUE, TRUE))
++        logOnce(g_warnedMission, "SET_ENTITY_AS_MISSION_ENTITY did not return for a new ped");
++    if (cfg_.freezeOriginOnly || cfg_.freezeAndProtect) {
++        if (!call(kFreezeEntityPosition, ped, TRUE)) vhLog("SixM owned origin freeze unavailable");
++    }
++    st.state = c006::TaskState::completed;
++    st.entity = fromEntity(ped);
++    return st;
++}
++
++void ResidentPedOps::release(c006::HostTask task) noexcept {
++    ++counts_.releases;
++    tasks_.release(task.id);
++}
++
++bool ResidentPedOps::exists(c006::HostEntity entity) noexcept {
++    ++counts_.existsChecks;
++    const Entity e = toEntity(entity);
++    if (!e.valid()) return false;
++    nativeInit(kDoesEntityExist);
++    vh::push(e);
++    const uint64_t* ret = nativeCall();
++    if (!returned()) {
++        // Unknown is reported as present: a false "gone" would orphan the ped; a false "present"
++        // only delays its retirement until the next check.
++        ++counts_.existsUnknown;
++        logOnce(g_warnedExistsUnknown, "DOES_ENTITY_EXIST did not return; treating the ped as present");
++        return true;
++    }
++    return (ret[0] & 0xFF) != 0;
++}
++
++c006::DestroyOutcome ResidentPedOps::destroy(c006::HostEntity entity) noexcept {
++    ++counts_.destroys;
++    Entity handle = toEntity(entity);
++    if (!handle.valid()) return c006::DestroyOutcome::absent;
++    if (!owned(handle)) {
++        ++counts_.notOwned;
++        logOnce(g_warnedNotOwned, "DOES_ENTITY_BELONG_TO_THIS_SCRIPT is false for a ped we created: "
++                                  "retirement withheld");
++        return c006::DestroyOutcome::failed;
++    }
++    // DELETE_PED takes the ADDRESS of the 16-byte handle and clears it when the handler processed it
++    // (deleted, or not resolvable or not ours); a handle left untouched means it could not delete.
++    nativeInit(kDeletePed);
++    nativePush64(reinterpret_cast<uint64_t>(&handle));
++    nativeCall();
++    if (!returned()) {
++        ++counts_.destroyRefused;
++        return c006::DestroyOutcome::failed;
++    }
++    if (!handle.valid()) {
++        ++counts_.destroyZeroed;
++        return c006::DestroyOutcome::deferred;  // the lifecycle confirms with exists()
++    }
++    if (cfg_.deleteEntityFallback) {
++        ++counts_.destroyFallbacks;
++        nativeInit(kDeleteEntity);
++        nativePush64(reinterpret_cast<uint64_t>(&handle));
++        nativeCall();
++        if (returned() && !handle.valid()) {
++            ++counts_.destroyZeroed;
++            return c006::DestroyOutcome::deferred;
++        }
++    }
++    ++counts_.destroyRefused;
++    return c006::DestroyOutcome::failed;
++}
++
++void ResidentPedOps::move(c006::HostEntity entity, const msix_rt_entity_state& state) noexcept {
++    ++counts_.moves;
++    const Entity e = toEntity(entity);
++    if (!e.valid() || !owned(e)) return;
++    // Replication carries entity origins. The ordinary teleport setter lifts a standing character.
++    const bool placed = call(kSetEntityCoordsNoOffset, e, toVector(state.pose), FALSE, FALSE, FALSE, -1.0f);
++    const bool turned = call(kSetEntityHeading, e, headingRadians(state.pose));
++    if (!placed || !turned) {
++        ++counts_.moveFaults;
++        logOnce(g_warnedMoveFault, "SET_ENTITY_COORDS or SET_ENTITY_HEADING did not return for a remote ped");
++    }
++}
++
++bool readOwnedPedModel(Entity ped, uint64_t& model) {
++    model=0;
++    if (!ped.valid() || !owned(ped)) return false;
++    const auto key=vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull,ped);
++    if (!returned() || !key) return false;
++    model=key;
++    return true;
++}
++
++bool readOwnedPedKit(Entity ped, uint32_t kit, uint32_t& state) {
++    if (!kit || !ped.valid() || !owned(ped)) return false;
++    const auto value=vh::invoke<uint32_t>(0x8822848B713C385Eull,ped,kit);
++    if (!returned()) return false;
++    state=value;
++    return true;
++}
++
++bool readOwnedPedVisual(Entity ped, bool repair, VhPedVisual& out) {
++    if (!ped.valid() || !owned(ped)) return false;
++    auto flag=[&](uint64_t id){
++        const bool value=vh::invoke<bool>(id,ped);
++        return returned() ? int(value) : -1;
++    };
++    out={};
++    out.ready=flag(0x273014C35F437051ull);
++    out.visible=flag(0x805BFB3500369134ull);
++    const auto alpha=vh::invoke<int>(0xB050D415E44AFE9Dull,ped);
++    out.alpha=returned() && alpha>=0 && alpha<=255 ? alpha : -1;
++    if (repair && out.visible==0 && call(0x37B27ED0E86B4B03ull,ped,TRUE))
++        out.visible=flag(0x805BFB3500369134ull);
++    if (repair && out.alpha>=0 && out.alpha<255 && call(0xB88626548BB4610Bull,ped)) {
++        const auto restored=vh::invoke<int>(0xB050D415E44AFE9Dull,ped);
++        out.alpha=returned() && restored>=0 && restored<=255 ? restored : -1;
++    }
++    out.onScreen=flag(0x272487E09EC3EA2Aull);
++    out.occluded=flag(0x7B9BA9DBEBFE7717ull);
++    out.outfit=vh::invoke<uint32_t>(0xC876053467457493ull,ped);
++    out.outfitKnown=returned();
++    auto head=vh::invoke<Vector3>(0x6C660BB25792A0F9ull,ped,FALSE);
++    if (!returned() || !std::isfinite(head.x) || !std::isfinite(head.y) || !std::isfinite(head.z)) return true;
++    head.z+=1.15f;
++    float x=NAN,y=NAN;
++    const bool projected=vh::invoke<bool>(0x3374F13934AF2850ull,head,&x,&y);
++    if (returned() && projected && x>=0 && x<=1 && y>=0 && y<=1) {
++        out.projected=TRUE; out.x=x; out.y=y;
++    }
++    return true;
++}
++
++bool jumpOwnedPed(Entity ped, bool request, int& observed) {
++    observed = -1;
++    if (!ped.valid() || !owned(ped)) return false;
++    const auto jumping = vh::invoke<BOOL>(0xFF5F4068312543A6ull, ped);
++    if (!returned()) return false;
++    observed = jumping ? 1 : 0;
++    return !request || jumping || call(0xFB1F984EF51BF79Eull, ped, TRUE);
++}
++
++bool driveOwnedPed(Entity ped,int command,Vector3 goal,float heading,float blend,VhDriveState& state) {
++    state={-1,-1,-1,-1};
++    if(command<0 || command>3 || !std::isfinite(blend) || blend<0 || blend>2 ||
++       !std::isfinite(heading) || std::abs(heading)>3.142f || !ped.valid() || !owned(ped)) return false;
++    auto flag=[&](uint64_t id){bool v=vh::invoke<bool>(id,ped);return returned()?int(v):-1;};
++    state.walk=flag(0xD464F8E521B3E7B4ull);
++    state.run=flag(0xE890D75D3AD79003ull);
++    state.sprint=flag(0xD3F03E97A81BA832ull);
++    const auto speed=vh::invoke<float>(0x5ACC207E04945AEFull,ped);
++    if(returned() && std::isfinite(speed) && speed>=0) state.speed=speed;
++    if(command==0) return true;
++    if(command==1) return call(0x126CE6A66E641EC1ull,ped,-1);
++    if(command==2) return call(0x6780E0C26C46C5C8ull,ped,heading,1000);
++    if(blend<1 || !std::isfinite(goal.x) || !std::isfinite(goal.y) || !std::isfinite(goal.z)) return false;
++    auto anchor=vh::invoke<Entity>(0x6471F11FF69D8A77ull);
++    if(!returned() || !anchor.valid() || anchor==ped) return false;
++    auto offset=vh::invoke<Vector3>(0xD3651963B68394E5ull,anchor,goal);
++    if(!returned() || !(std::hypot(offset.x,offset.y,offset.z)<=256.f)) return false;
++    if(!call(kFreezeEntityPosition,ped,FALSE)) return false;
++    return call(0x1FBF2ED19E1C9F48ull,ped,anchor,offset,blend,1500,1);
++}
++
++bool applyOwnedPedGait(Entity ped, int level, int& walking, int& running) {
++    walking=running=-1;
++    if (!ped.valid() || !owned(ped) || !call(0x8E96ED3AE167D537ull,ped,static_cast<float>(level))) return false;
++    const bool w=vh::invoke<bool>(0xD464F8E521B3E7B4ull,ped);
++    if (returned()) walking=int(w);
++    const bool r=vh::invoke<bool>(0xE890D75D3AD79003ull,ped);
++    if (returned()) running=int(r);
++    return true;
++}
++
++bool readOwnedPedPose(Entity ped, Vector3& position, float& heading) {
++    if (!owned(ped)) return false;
++    auto p=vh::invoke<Vector3>(0x6C660BB25792A0F9ull, ped, FALSE);
++    if (!returned()) return false;
++    auto h=vh::invoke<float>(0x91D0AAF83DCF226Aull, ped);
++    if (!returned() || !std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) || !std::isfinite(h))
++        return false;
++    position=p; heading=h;
++    return true;
++}
++bool residentWorldReady() {
++    // All three are read-only predicates used by the checked local observation path.
++    for (auto id : {0x6F9A64F38E2B40A7ull, 0xAD6886E212DF34E0ull, 0x20D007B80AB8D37Full}) {
++        const auto active = vh::invoke<bool>(id);
++        if (!returned() || active) return false;
++    }
++    return true;
++}
++bool residentWorldLoading() {
++    for (auto id : {0x6F9A64F38E2B40A7ull, 0xAD6886E212DF34E0ull}) {  // GET_IS_LOADING_SCREEN_ACTIVE, IS_PLAYER_SWITCH_IN_PROGRESS
++        const auto active = vh::invoke<bool>(id);
++        if (!returned() || active) return true;
++    }
++    return false;
++}
++bool residentOpsNativesBound(std::string* missing) {
++    struct Need { uint64_t id; const char* name; } needs[] = {
++        {0x84FAC91ED5FE7B56ull, "VI_CREATE_PED_ASYNC"},
++        {0x6471F11FF69D8A77ull, "PLAYER_PED_ID"},
++        {0x6C660BB25792A0F9ull, "GET_ENTITY_COORDS"},
++        {0x91D0AAF83DCF226Aull, "GET_ENTITY_HEADING"},
++        {kDoesEntityExist, "DOES_ENTITY_EXIST"},
++        {kDeletePed, "DELETE_PED"},
++        {kDeleteEntity, "DELETE_ENTITY"},
++        {kSetEntityAsMissionEntity, "SET_ENTITY_AS_MISSION_ENTITY"},
++        {kDoesEntityBelongToThisScript, "DOES_ENTITY_BELONG_TO_THIS_SCRIPT"},
++        {kSetEntityCoordsNoOffset, "SET_ENTITY_COORDS_NO_OFFSET"},
++        {0x6F9A64F38E2B40A7ull,"GET_IS_LOADING_SCREEN_ACTIVE"},
++        {0xAD6886E212DF34E0ull,"IS_PLAYER_SWITCH_IN_PROGRESS"},
++        {0x20D007B80AB8D37Full,"IS_SCREEN_FADED_OUT"},
++        {kSetEntityHeading, "SET_ENTITY_HEADING"},
++        {kFreezeEntityPosition, "FREEZE_ENTITY_POSITION"},
++        {kSetEntityInvincible, "SET_ENTITY_INVINCIBLE"},
++    };
++    for (const auto& n : needs)
++        if (!nativeExists(n.id)) {
++            if (missing) *missing = n.name;
++            return false;
++        }
++    return true;
++}
+diff --git a/src/remote_ops.h b/src/remote_ops.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..2bd295fa169288b16da56416485d1e4179388af4
+--- /dev/null
++++ b/src/remote_ops.h
+@@ -0,0 +1,85 @@
++// Resident title-facing operations for remote peds (SixM): the msix C006 HostEntityOps that
++// RemotePeds::bind takes, implemented over ViceHook's natives and its pinned-task machinery.
++//
++// Every title fact this file relies on is listed with its evidence in docs/REMOTE_PEDS.md. Nothing
++// here is enabled unless the operator opts in (ViceHook.remotepeds beside ViceHook.dll) on the
++// known build with every needed native bound; see bindResidentBackend in core.cpp.
++#pragma once
++#include "../sdk/inc/main.h"
++#include <msix/runtime/sdk/entity_lifecycle.hpp>
++
++#include <cstdint>
++#include <string>
++
++namespace c006 = msix::rt::lifecycle;
++
++// The asynchronous creation primitive the ops need: submit, poll, release. spawn.cpp implements it
++// over the game's create native and task pinning (vhSpawnTasks); the offline test injects a stand-in.
++struct VhTaskDriver {
++    virtual ~VhTaskDriver() = default;
++    // Submits the ped creation native with ViceHook's known cell layout and pins the task it returns.
++    // 0 when the native refused, the build is unknown or no task could be held. Script fiber only.
++    virtual uint64_t beginPed(uint64_t modelKey, Vector3 pos, float headingRad) = 0;
++    virtual uint64_t beginVehicle(uint64_t modelKey, Vector3 pos, float headingRad) = 0;
++    // 0 running, 1 completed (*out is the ped), 2 failed, 3 unknown task.
++    virtual int poll(uint64_t task, Entity* out) = 0;
++    // Drops the task once poll reported 1 or 2. A task still running is parked, never unpinned.
++    virtual void release(uint64_t task) = 0;
++};
++VhTaskDriver& vhSpawnTasks();  // spawn.cpp
++
++struct ResidentOpsConfig {
++    bool markMissionEntity = false;   // SET_ENTITY_AS_MISSION_ENTITY(ped, TRUE, TRUE) on completion
++    bool freezeAndProtect = false;    // FREEZE_ENTITY_POSITION + SET_ENTITY_INVINCIBLE: a kinematic remote
++    bool deleteEntityFallback = false; // DELETE_ENTITY when DELETE_PED leaves the handle untouched
++    bool freezeOriginOnly = false;
++};
++
++struct ResidentOpsCounts {
++    uint64_t creations = 0, completions = 0, failures = 0, releases = 0, parked = 0;
++    uint64_t existsChecks = 0, existsUnknown = 0, destroys = 0, destroyZeroed = 0, destroyRefused = 0,
++             destroyFallbacks = 0, notOwned = 0, moves = 0, moveFaults = 0;
++};
++
++class ResidentPedOps final : public c006::HostEntityOps {
++public:
++    explicit ResidentPedOps(VhTaskDriver& tasks, ResidentOpsConfig config = {}) : tasks_(tasks), cfg_(config) {}
++
++    // msix C006 HostEntityOps. `asset` is the 64-bit model key; the pose is in native units
++    // (position as the title reports it, heading as the quaternion's yaw, see headingRadians).
++    msix::rt::Result<c006::HostTask> begin_create(std::string_view archetype, const msix_rt_pose& pose,
++                                                  uint64_t asset) noexcept override;
++    c006::TaskStatus poll(c006::HostTask task) noexcept override;
++    void release(c006::HostTask task) noexcept override;
++    bool exists(c006::HostEntity entity) noexcept override;
++    c006::DestroyOutcome destroy(c006::HostEntity entity) noexcept override;
++    void move(c006::HostEntity entity, const msix_rt_entity_state& state) noexcept override;
++
++    const ResidentOpsCounts& counts() const { return counts_; }
++    const ResidentOpsConfig& config() const { return cfg_; }
++
++    // The native heading, in radians, for a C006 pose: the yaw of its quaternion. The Larp callback
++    // measured canonical_deg = -native_rad * 180 / pi, and the SDK's quat_from_heading(canonical_deg)
++    // puts theta = -canonical_deg * pi / 180 into the quaternion, so theta is the native heading.
++    static float headingRadians(const msix_rt_pose& pose);
++    static Entity toEntity(c006::HostEntity e) { Entity out; out.a = e.a; out.b = e.b; return out; }
++    static c006::HostEntity fromEntity(Entity e) { return c006::HostEntity{e.a, e.b}; }
++
++private:
++    VhTaskDriver& tasks_;
++    ResidentOpsConfig cfg_;
++    ResidentOpsCounts counts_;
++};
++
++// The natives the ops call; false, naming the first missing one, when this build lacks any of them.
++bool residentWorldReady();
++// A loading screen or player switch now, or either cannot be ruled out: the world may be replaced.
++bool residentWorldLoading();
++bool readOwnedPedModel(Entity ped, uint64_t& model);
++bool readOwnedPedKit(Entity ped, uint32_t kit, uint32_t& state);
++bool readOwnedPedVisual(Entity ped, bool repair, VhPedVisual& out);
++bool jumpOwnedPed(Entity ped, bool request, int& observed);
++bool driveOwnedPed(Entity ped,int command,Vector3 goal,float heading,float blend,VhDriveState& state);
++bool applyOwnedPedGait(Entity ped, int level, int& walking, int& running);
++bool readOwnedPedPose(Entity ped, Vector3& position, float& heading);
++bool residentOpsNativesBound(std::string* missing);
+diff --git a/src/remote_peds.h b/src/remote_peds.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a9328a9d3ffe890c40834992dcf6b9db74b98ba
+--- /dev/null
++++ b/src/remote_peds.h
+@@ -0,0 +1,137 @@
++#pragma once
++#include "../sdk/inc/main.h"
++#include <msix/runtime/sdk/entity_lifecycle.hpp>
++#include <array>
++#include <limits>
++
++namespace c006 = msix::rt::lifecycle;
++
++// Logical ownership survives the requesting plugin. Task settlement and
++// destruction belong exclusively to C006. No native handle crosses the SDK.
++class RemotePeds {
++    struct Entry {
++        uint64_t ticket{}, request{};
++        const void* owner{};
++        VhReplicaKey key{};
++        bool released{}, quarantined{};
++    };
++    std::array<Entry, 64> entries{};
++    std::optional<c006::EntityLifecycle> engine;
++    std::vector<c006::Event> events;
++    uint64_t last{};
++    const char* archetype_;
++    Entry* lookup(uint64_t ticket) {
++        if (ticket) for (auto& e : entries) if (e.ticket == ticket) return &e;
++        return nullptr;
++    }
++    void release(Entry& e) {
++        e.released = true;
++        if (!e.request) e = {};
++        // A plugin can disappear off-fiber. pump() performs any title work.
++    }
++public:
++    explicit RemotePeds(const char* archetype = "character", uint64_t ticketBase = 0) : last(ticketBase), archetype_(archetype) {}
++    bool bind(c006::HostEntityOps& residentOps, c006::Limits limits = {}) {
++        if (engine) return false;
++        engine.emplace(residentOps, limits);
++        return true;
++    }
++    bool available() const { return engine.has_value(); }
++    uint64_t reserve(const void* owner, VhReplicaKey k) {
++        if (!owner || !k.session || !k.entity || !k.world || !k.generation) return 0;
++        Entry* free = nullptr;
++        for (auto& e : entries) {
++            if (!e.ticket) { if (!free) free = &e; continue; }
++            if (e.key.session == k.session && e.key.entity == k.entity)
++                return !e.released && !e.quarantined && e.owner == owner && e.key.world == k.world &&
++                       e.key.generation == k.generation ? e.ticket : 0;
++        }
++        if (!free || last == std::numeric_limits<uint64_t>::max() || last == (uint64_t{1} << 63) - 1) return 0;
++        *free = {++last, 0, owner, k};
++        return free->ticket;
++    }
++    VhPedState state(const void* owner, uint64_t ticket) {
++        auto e = lookup(ticket);
++        if (!owner || !e || e->owner != owner) return VhPedState::absent;
++        if (e->released || e->quarantined) return VhPedState::retiring;
++        if (!e->request) return VhPedState::reserved;
++        switch (engine->phase(e->request)) {
++        case c006::Phase::live: return VhPedState::owned;
++        case c006::Phase::queued:
++        case c006::Phase::in_flight: return VhPedState::submitted;
++        default: return VhPedState::retiring;
++        }
++    }
++    std::optional<c006::HostEntity> entity(const void* owner, uint64_t ticket) {
++        auto e=lookup(ticket);
++        if (!owner || !e || e->owner!=owner || e->released || !e->request) return {};
++        return engine->entity(e->request);
++    }
++    void cancel(const void* owner, uint64_t ticket) {
++        auto e = lookup(ticket);
++        if (owner && e && e->owner == owner) release(*e);
++    }
++    void detach(const void* owner) {
++        for (auto& e : entries) if (e.ticket && owner && e.owner == owner) {
++            release(e);
++            e.owner = nullptr;
++        }
++    }
++    bool submit(uint64_t ticket, uint64_t approvedAsset, const msix_rt_pose& calibratedPose) {
++        auto e = lookup(ticket);
++        if (!engine || !e || e->request || e->released || !approvedAsset) return false;
++        auto id = engine->reserve(archetype_, calibratedPose, approvedAsset, ticket);
++        if (!id) return false;
++        e->request = *id;
++        return true;
++    }
++    // The latest pose for a submitted ticket (C006 move): a queued request is created there, a live
++    // ped is moved now, an in-flight one receives it when it materialises. False for an unknown,
++    // unsubmitted or released ticket.
++    bool present(uint64_t ticket, const msix_rt_pose& calibratedPose) {
++        auto e = lookup(ticket);
++        if (!engine || !e || !e->request || e->released) return false;
++        msix_rt_entity_state s{};
++        s.struct_size = sizeof s;
++        s.pose = calibratedPose;
++        engine->move(e->request, s);
++        return true;
++    }
++    bool hasReservations() const {
++        for (const auto& e : entries) if (e.ticket) return true;
++        return false;
++    }
++    void invalidateWorld() {
++        for (auto& e : entries) if (e.ticket && !e.released) release(e);
++    }
++    void pump() {
++        if (!engine) return;
++        auto drops = engine->counters().events_dropped;
++        for (auto& e : entries) if (e.request && e.released) engine->cancel(e.request);
++        engine->tick();
++        engine->take_events(events);
++        for (const auto& event : events) if (event.kind == c006::Event::Kind::retire_failed)
++            for (auto& e : entries) if (e.request == event.request) e.quarantined = true;
++        // An erased request may represent an unretirable entity. Missing
++        // evidence is never permission to reuse the affected replica key.
++        for (auto& e : entries) if (e.request && engine->phase(e.request) == c006::Phase::none) {
++            if (engine->counters().events_dropped != drops) e.quarantined = true;
++            if (!e.quarantined) e = {};
++        }
++    }
++    VhRemoteCounts counts() const {
++        VhRemoteCounts out{};
++        for (const auto& e : entries) {
++            if (e.ticket) ++out.reservations;
++            if (e.quarantined) ++out.quarantined;
++        }
++        if (engine) {
++            const auto s = engine->snapshot();
++            out.queued = s.queued; out.running = s.in_flight + s.settling;
++            out.live = s.live; out.retiring = s.retiring;
++            out.late = engine->counters().late_completions;
++            out.failedRetirements = engine->counters().retire_failed;
++        }
++        return out;
++    }
++};
+diff --git a/src/remote_vehicle_ops.cpp b/src/remote_vehicle_ops.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ceb12b015cbdf5bc6d52c82af5e7a3ec1eca009
+--- /dev/null
++++ b/src/remote_vehicle_ops.cpp
+@@ -0,0 +1,318 @@
++#define VICEHOOK_BUILDING
++#include "remote_vehicle_ops.h"
++#include "core.h"
++#include "../sdk/inc/natives.h"
++#include <cmath>
++
++namespace {
++bool returned() { return nativeLastCallStatus() == VHCallStatus::Returned; }
++
++bool qualified(Entity vehicle) {
++    if (!vehicle.valid()) return false;
++    const bool exists = ENTITY::DOES_ENTITY_EXIST(vehicle);
++    if (!returned() || !exists) return false;
++    const bool isVehicle = ENTITY::IS_ENTITY_A_VEHICLE(vehicle);
++    if (!returned() || !isVehicle) return false;
++    // GET_ENTITY_MODEL yields a whole VM cell on this build; the legacy Hash wrapper truncates it.
++    const auto model = vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, vehicle);
++    if (!returned() || !model) return false; // SixM Online: any vehicle model the server spawned
++    const bool ours = ENTITY::DOES_ENTITY_BELONG_TO_THIS_SCRIPT(vehicle);
++    return returned() && ours;
++}
++bool finite(Vector3 v) {
++    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
++}
++// SixM Online: a vehicle a player spawns is theirs. Like Kerosene (MIT, ACDevkit: trackers.cpp, nokey.cpp), take
++// off the tracker parts with the game's own remove-part native, clear the two immobilizer bits ("Clone Key"),
++// and on the first pass unlock it and mark it owned by the player, not stolen. Trackers and immobilizers are
++// cleared again 1 s and 4 s later, in case the game fits them after its first frames.
++constexpr uint64_t kRemovePart = 0xBAF45734DD937C4Eull;
++constexpr uint32_t kTrackerSlot = 0x8C570222u;  // joaat("tracker")
++constexpr uint32_t kTrackerItems[] = {0x8BC8BE8Du, 0x3A402C7Eu, 0xBCD8A25Fu, 0x6CFDDD3Eu, 0x2147F71Cu};
++constexpr uint64_t kImmobilizerA = 0xE0EF4FFB6A7C23C7ull, kImmobilizerB = 0xEF7185CF3B34C7C6ull;
++void makePlayersOwn(Entity v, bool first) {
++    if (nativeExists(kRemovePart)) {
++        for (uint32_t item : kTrackerItems) vh::invoke<void>(kRemovePart, v, uint64_t(item));
++        vh::invoke<void>(kRemovePart, v, uint64_t(kTrackerSlot));
++    }
++    if (nativeExists(kImmobilizerA)) vh::invoke<void>(kImmobilizerA, v, FALSE);
++    if (nativeExists(kImmobilizerB)) vh::invoke<void>(kImmobilizerB, v, FALSE);
++    if (!first) return;
++    vh::invoke<void>(0xF8A2AA2669087595ull, v, 1);        // SET_VEHICLE_DOORS_LOCKED: unlocked
++    vh::invoke<void>(0x12C6863A44A5C057ull, v, TRUE);     // SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER
++    vh::invoke<void>(0x200DA36593CD037Eull, v, FALSE);    // SET_VEHICLE_IS_STOLEN
++}
++struct OwnershipPass { Entity v{}; uint64_t born{}; int done{}; };
++std::array<OwnershipPass, 64> g_ownership{};
++void scheduleOwnership(Entity v) {
++    makePlayersOwn(v, true);
++    for (auto& p : g_ownership) if (!p.v.valid() || p.v == v) { p = {v, GetTickCount64(), 1}; return; }
++}
++void continueOwnership(Entity v) {
++    for (auto& p : g_ownership) if (p.v == v) {
++        const auto age = GetTickCount64() - p.born;
++        if (p.done == 1 && age >= 1000) { makePlayersOwn(v, false); p.done = 2; }
++        else if (p.done == 2 && age >= 4000) { makePlayersOwn(v, false); p = {}; }
++        return;
++    }
++}
++
++bool seatCount(Entity v, int& n) {
++    n = VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(v);
++    if (!returned() || n < 0 || n > 32) return false;
++    // SixM alpha (VI-MP lesson 4): never seat beyond the model's own seat count.
++    const auto model = ENTITY::GET_ENTITY_MODEL(v);
++    if (!returned()) return false;
++    const int seats = VEHICLE::GET_VEHICLE_MODEL_NUMBER_OF_SEATS(model);
++    if (returned() && seats > 0 && seats - 1 < n) n = seats - 1;
++    return true;
++}
++bool empty(Entity v) {
++    int n = 0;
++    if (!seatCount(v, n)) return false;
++    for (int seat = -1; seat < n; ++seat) {
++        auto occupant = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, seat);
++        if (!returned() || occupant.valid()) return false;
++    }
++    return true;
++}
++}
++
++msix::rt::Result<c006::HostTask> ResidentVehicleOps::begin_create(std::string_view kind, const msix_rt_pose& pose,
++                                                                  uint64_t asset) noexcept {
++    if (kind != "vehicle" || !asset)
++        return msix::rt::Status(msix::rt::Errc::invalid_argument, "unqualified vehicle type or model");
++    Vector3 pos{float(pose.position.x),float(pose.position.y),float(pose.position.z)};
++    Record* slot = nullptr;
++    for (auto& r : records_) {
++        // After C006 exhausts retries it stops polling the affected handle. The record is
++        // forgotten once the title has confirmed that prior-world handle is gone.
++        if (r.stale && !r.task && r.result.valid()) {
++            const bool present = ENTITY::DOES_ENTITY_EXIST(r.result);
++            if (returned() && !present) r = {};
++        }
++        // An older creation still in flight may yet return any handle: wait for it. An unresolved
++        // car that still exists does not stop other cars (SixM: after
++        // a death no car was created again for that player, theirs or anyone's, for the rest of the
++        // session): an existing entity's handle cannot be issued to a new one, and poll() still marks
++        // both records stale if two ever share a handle. The unresolved car itself is never touched.
++        if (r.stale && r.task)
++            return msix::rt::Status(msix::rt::Errc::unsupported, "older vehicle creation has an unresolved world identity");
++        if (!r.task && !r.result.valid()) slot = &r;
++    }
++    if (!slot) return msix::rt::Status(msix::rt::Errc::unsupported, "no vehicle tracking capacity");
++    auto task = tasks_.beginVehicle(asset, pos, ResidentPedOps::headingRadians(pose));
++    if (!task) return msix::rt::Status(msix::rt::Errc::unsupported, "vehicle task unavailable before dispatch");
++    slot->task = task;
++    slot->model = asset;
++    return c006::HostTask{task};
++}
++c006::TaskStatus ResidentVehicleOps::poll(c006::HostTask task) noexcept {
++    c006::TaskStatus status;
++    Entity v{};
++    const auto result = tasks_.poll(task.id, &v);
++    if (result == 0) return status;
++    if (result != 1 || !v.valid()) {
++        status.state = c006::TaskState::failed;
++        status.reason = MSIX_RT_E_INTERNAL;
++        return status;
++    }
++    // Retain even an unexpected result. Every operation checks its type, model and script ownership.
++    status.state = c006::TaskState::completed;
++    for (auto& rec : records_) if (rec.task == task.id) {
++        for (auto& other : records_) if (&other != &rec && other.result == v) {
++            // Two unresolved requests cannot share one native identity. Retain both
++            // records for absence checks; neither is entitled to mutate this handle.
++            other.stale = rec.stale = true;
++        }
++        rec.result = v;
++        if (!rec.stale) scheduleOwnership(v);
++    }
++    status.entity = ResidentPedOps::fromEntity(v);
++    return status;
++}
++void ResidentVehicleOps::invalidateWorld(bool loading) noexcept {
++    for (auto& rec : records_) if (rec.task || rec.result.valid()) {
++        rec.stale = true;
++        if (loading) rec.loaded = true;
++    }
++}
++void ResidentVehicleOps::revalidate() noexcept {
++    for (auto& rec : records_) {
++        if (!rec.stale || rec.loaded || rec.task || !rec.result.valid()) continue;
++        // One attempt per interval: whatever cannot be proven now stays unresolved (begin_create still
++        // forgets it once the title confirms it is gone).
++        rec.loaded = true;
++        bool shared = false;
++        for (const auto& other : records_) if (&other != &rec && other.result == rec.result) shared = true;
++        if (shared || !rec.model || !qualified(rec.result)) continue;
++        const auto model = vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, rec.result);  // GET_ENTITY_MODEL, 64-bit key
++        if (!returned() || model != rec.model) continue;
++        rec.stale = rec.loaded = false;
++    }
++}
++bool ResidentVehicleOps::current(c006::HostEntity e) const noexcept {
++    const auto v = ResidentPedOps::toEntity(e);
++    if (!v.valid()) return false;
++    for (const auto& rec : records_) if (rec.result == v) return !rec.stale;
++    return false;
++}
++void ResidentVehicleOps::invalidateEntity(c006::HostEntity e) noexcept {
++    for (auto& rec : records_) if (rec.result == ResidentPedOps::toEntity(e)) rec.stale = true;
++}
++bool ResidentVehicleOps::checkedIdentity(c006::HostEntity e) const noexcept {
++    return current(e) && qualified(ResidentPedOps::toEntity(e));
++}
++void ResidentVehicleOps::release(c006::HostTask task) noexcept {
++    tasks_.release(task.id);
++    for (auto& rec : records_) if (rec.task == task.id) {
++        rec.task = 0;
++        if (!rec.result.valid()) rec = {};
++    }
++}
++bool ResidentVehicleOps::exists(c006::HostEntity e) noexcept {
++    const auto present = ENTITY::DOES_ENTITY_EXIST(ResidentPedOps::toEntity(e));
++    if (!returned() || present) return true;
++    for (auto& rec : records_) if (rec.result == ResidentPedOps::toEntity(e)) rec = {};
++    return false;
++}
++c006::DestroyOutcome ResidentVehicleOps::destroy(c006::HostEntity e) noexcept {
++    Entity handle = ResidentPedOps::toEntity(e);
++    if (!handle.valid()) return c006::DestroyOutcome::absent;
++    if (!current(e) || !qualified(handle) || !empty(handle)) return c006::DestroyOutcome::failed;
++    ENTITY::DELETE_ENTITY(reinterpret_cast<uint64_t>(&handle));
++    return returned() && !handle.valid() ? c006::DestroyOutcome::deferred : c006::DestroyOutcome::failed;
++}
++static bool applyVehiclePose(Entity v, Vector3 position, float heading, bool correctDriver) {
++    if (!finite(position) || !std::isfinite(heading) || !qualified(v)) return false;
++    const auto local = PLAYER::PLAYER_PED_ID();
++    if (!returned() || !local.valid()) return false;
++    const auto driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1);
++    if (!returned() || (driver == local) != correctDriver) return false;
++    if (correctDriver) {
++        const auto ridden=PED::GET_VEHICLE_PED_IS_USING(local,FALSE);
++        if (!returned() || ridden!=v) return false;
++    }
++    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(v, position, FALSE, FALSE, FALSE, -1.0f);
++    if (!returned()) return false;
++    ENTITY::SET_ENTITY_HEADING(v, heading);
++    return returned();
++}
++bool correctOwnedVehicle(Entity v, Vector3 position, float heading) {
++    return applyVehiclePose(v,position,heading,true);
++}
++void ResidentVehicleOps::move(c006::HostEntity e, const msix_rt_entity_state& state) noexcept {
++    if (!current(e)) return;
++    const auto& p=state.pose.position;
++    applyVehiclePose(ResidentPedOps::toEntity(e),{float(p.x),float(p.y),float(p.z)},
++                     ResidentPedOps::headingRadians(state.pose),false);
++}
++
++bool readOwnedVehicle(Entity v, VhVehicleView& view) {
++    VhVehicleView result{};
++    if (!qualified(v)) return false;
++    continueOwnership(v);
++    result.model = vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, v); // GET_ENTITY_MODEL, the whole 64-bit key
++    if (!returned() || !result.model) return false;
++    result.position = ENTITY::GET_ENTITY_COORDS(v, FALSE);
++    if (!returned() || !finite(result.position)) return false;
++    result.rotationNative = ENTITY::GET_ENTITY_ROTATION(v, 2);
++    if (!returned() || !finite(result.rotationNative)) return false;
++    result.headingRad = ENTITY::GET_ENTITY_HEADING(v);
++    if (!returned() || !std::isfinite(result.headingRad)) return false;
++    const Entity player = PLAYER::PLAYER_PED_ID();
++    if (!returned() || !player.valid() || !seatCount(v,result.passengers)) return false;
++    result.localSeat = -2;
++    for (int seat = -1; seat < result.passengers; ++seat) {
++        const auto occupant = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, seat);
++        if (!returned()) return false;
++        if (occupant == player) { result.localSeat = seat; break; }
++    }
++    const auto current = PED::GET_VEHICLE_PED_IS_USING(player, FALSE);
++    if (!returned() || (current == v) != (result.localSeat >= -1)) return false;
++    const auto stillPlayer = PLAYER::PLAYER_PED_ID();
++    if (!returned() || stillPlayer != player || !qualified(v)) return false;
++    view = result;
++    return true;
++}
++static bool verifiedActor(Entity actor, bool local) {
++    if (!actor.valid()) return false;
++    const auto player = PLAYER::PLAYER_PED_ID();
++    if (!returned() || !player.valid() || (actor == player) != local) return false;
++    if (!local) {
++        const bool isPed = ENTITY::IS_ENTITY_A_PED(actor);
++        if (!returned() || !isPed) return false;
++        const bool ours = ENTITY::DOES_ENTITY_BELONG_TO_THIS_SCRIPT(actor);
++        if (!returned() || !ours) return false;
++    }
++    return true;
++}
++bool seatInOwnedVehicle(Entity v, Entity actor, bool local, int seat) {
++    if (!qualified(v) || !verifiedActor(actor,local)) return false;
++    int n = 0;
++    if (!seatCount(v,n) || seat < -1 || seat >= n) return false;
++    const auto occupant = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, seat);
++    if (!returned() || (occupant.valid() && occupant != actor)) return false;
++    const auto current = PED::GET_VEHICLE_PED_IS_USING(actor,FALSE);
++    if (!returned() || (current.valid() && current != v)) return false;
++    if (occupant == actor) return current == v;
++    PED::SET_PED_INTO_VEHICLE(actor, v, seat);
++    if (!returned()) return false;
++    const auto observed = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, seat);
++    if (!returned() || observed != actor) return false;
++    const auto aboard = PED::GET_VEHICLE_PED_IS_USING(actor,FALSE);
++    if (!returned() || aboard != v) return false;
++    // SixM alpha (VI-MP lesson 3): a remote driver's door stays locked on this client, so the game
++    // cannot jack the replica when the local player enters past it. Unlocked again when they leave.
++    if (!local && seat == -1) VEHICLE::SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED(v, 0, 2);
++    return true;
++}
++
++bool ResidentVehicleOps::exitPending(Entity actor) {
++    for (auto& r : records_) for (auto& pending : r.dismounting) if (pending == actor) {
++        const auto current = PED::GET_VEHICLE_PED_IS_USING(actor,FALSE);
++        if (!returned() || current == r.result) return true;
++        pending = {};
++    }
++    return false;
++}
++bool ResidentVehicleOps::unseat(Entity v, Entity actor, bool local) {
++    // Kerosene a4721fd's ViceHook bodyguard path uses the standard, asynchronous exit task.
++    // Resolve the vehicle and actor first, never issue it for a different current vehicle.
++    if (!qualified(v) || !verifiedActor(actor,local)) return false;
++    auto aboard = PED::GET_VEHICLE_PED_IS_USING(actor,FALSE);
++    if (!returned() || (aboard.valid() && aboard != v)) return false;
++    int n = 0;
++    if (!seatCount(v,n)) return false;
++    int seat = -2;
++    for (int i = -1; i < n; ++i) {
++        auto occupant = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v,i);
++        if (!returned()) return false;
++        if (occupant == actor) { seat=i; break; }
++    }
++    if (seat == -2 && !aboard.valid()) {
++        exitPending(actor);
++        return true;
++    }
++    if (seat < -1 || aboard != v || exitPending(actor)) return false;
++    for (auto& rec : records_) if (!rec.stale && rec.result == v) {
++        auto& pending = rec.dismounting[static_cast<size_t>(seat+1)];
++        if (pending.valid() && exitPending(pending)) return false;
++        pending = actor; // If submission failed ambiguously, never issue another unsupervised task.
++        if (!local && seat == -1) VEHICLE::SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED(v, 0, 1);
++        TASK::TASK_LEAVE_ANY_VEHICLE(actor,0,0);
++        return false; // wait for both observations on the next callback
++    }
++    return false;
++}
++
++bool residentVehicleNativesBound() {
++    for (uint64_t id : {0xE964952958DEF7B3ull,0xD1F0E9882BD42914ull,0xA03313B33C26950Bull,
++                        0x6DEF2C9A2589560Cull,0x341ECCCD9DD4E67Full,0x42E65B68B32C7387ull,
++                        0xEA19D1F9563AA0E3ull,0x8F49AC9944BF22DDull,0x6C660BB25792A0F9ull,
++                        0x3CD34B701F635079ull,0x91D0AAF83DCF226Aull,0x6471F11FF69D8A77ull,
++                        0xE5D157829F6B52FEull,0x61E3F9C208A4F29Dull,0xD225B15A307E896Eull,
++                        0x53E25C7ADC65CCAEull,0xBA3B9AE430D463F9ull,0xC090DDB8AFB2AB20ull})
++        if (!nativeExists(id)) return false;
++    return true;
++}
+diff --git a/src/remote_vehicle_ops.h b/src/remote_vehicle_ops.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..3f3e2362813fb1bc3e80bb17b6df1a1fd0256ea3
+--- /dev/null
++++ b/src/remote_vehicle_ops.h
+@@ -0,0 +1,41 @@
++#pragma once
++#include "remote_ops.h"
++#include <array>
++
++// Vehicle qualification starts with the build-specific model already observed in the game.
++constexpr uint64_t vhObservedGanado = 0x65A46D35B8A9CFADull;
++class ResidentVehicleOps final : public c006::HostEntityOps {
++public:
++    explicit ResidentVehicleOps(VhTaskDriver& tasks) : tasks_(tasks) {}
++    msix::rt::Result<c006::HostTask> begin_create(std::string_view kind, const msix_rt_pose& pose, uint64_t asset) noexcept override;
++    c006::TaskStatus poll(c006::HostTask task) noexcept override;
++    void release(c006::HostTask task) noexcept override;
++    // An interval without world queries. loading: a loading screen or player switch was observed (or could not be
++    // ruled out), so the world may have been replaced; false for a fade alone (a death, a teleport).
++    void invalidateWorld(bool loading = true) noexcept;
++    // Once the world can be queried again: a car held across a fade alone whose identity is proven again (same
++    // handle, still a vehicle of this script with the full model key it was created with, no other record's) is
++    // current again, so its pending retirement can delete it. Anything else stays unresolved and is never touched.
++    void revalidate() noexcept;
++    void invalidateEntity(c006::HostEntity entity) noexcept;
++    bool current(c006::HostEntity entity) const noexcept;
++    bool checkedIdentity(c006::HostEntity entity) const noexcept;
++    bool unseat(Entity vehicle, Entity actor, bool local);
++    bool exitPending(Entity actor);
++    bool exists(c006::HostEntity entity) noexcept override;
++    c006::DestroyOutcome destroy(c006::HostEntity entity) noexcept override;
++    void move(c006::HostEntity entity, const msix_rt_entity_state& state) noexcept override;
++private:
++    struct Record {
++        uint64_t task{}, model{};
++        Entity result{};
++        bool stale{}, loaded{};  // loaded: stale across a loading screen or player switch, not a fade alone
++        std::array<Entity,33> dismounting{};
++    };
++    std::array<Record,64> records_{};
++    VhTaskDriver& tasks_;
++};
++bool residentVehicleNativesBound();
++bool readOwnedVehicle(Entity vehicle, VhVehicleView& view);
++bool correctOwnedVehicle(Entity vehicle, Vector3 point, float headingRad);
++bool seatInOwnedVehicle(Entity vehicle, Entity actor, bool local, int seat);
+diff --git a/src/spawn.cpp b/src/spawn.cpp
+index 5f72f756280e2537ac0aaf26dc3159c05acde570..d1f6caeeb8ab255766a4855fc29ed50529f4515b 100644
+--- a/src/spawn.cpp
++++ b/src/spawn.cpp
+@@ -7,8 +7,11 @@
+ #include <intrin.h>
+ 
+ #include <cstring>
++#include <unordered_map>
++#include <vector>
+ 
+ #include "core.h"
++#include "remote_ops.h"
+ #include "../sdk/inc/main.h"
+ 
+ namespace {
+@@ -158,34 +161,74 @@ uint64_t resolveStrong(uint32_t handle) {
+     }
+ }
+ 
++// A task the create native returned, held through the engine's strong handle (docs/SPAWNING.md).
++// Task layout: +0x00 type record, status byte +0x12, +0x20 error (0 when none), +0x28 the 16-byte entity.
++// Only status 5 is established as terminal. Keep every other status pending.
++struct Pinned {
++    uint64_t holder[4] = {};
++};
++
++bool pin(uint64_t task, Pinned& p) {
++    return readable(task, 0x40) && !engineCall(kPinRva, p.holder, reinterpret_cast<void*>(task)) &&
++           static_cast<uint32_t>(p.holder[0]) != 0;
++}
++void unpin(Pinned& p) { engineCall(kUnpinRva, p.holder, nullptr); }  // only once the task is done
++
++enum TaskRead { taskUnreadable = -1, taskRunning = 0, taskCompleted = 1, taskFailed = 2 };
++TaskRead readTask(const Pinned& p, Entity* out) {
++    uint64_t q[8] = {};
++    uint64_t at = resolveStrong(static_cast<uint32_t>(p.holder[0]));
++    if (!at || !rd(at, q, sizeof(q))) return taskUnreadable;
++    const unsigned status = (q[2] >> 16) & 0xFF;
++    if (status == 5) {
++        if (q[4]) return taskFailed;
++        memcpy(out, &q[5], sizeof(Entity));
++        return out->valid() ? taskCompleted : taskFailed;
++    }
++    // Only observed terminal status 5 permits releasing the task.
++    return taskRunning;
++}
++
++// Tasks nobody waits for any more but that may still be running: released when they settle.
++std::vector<Pinned> g_orphans;
++void sweepOrphans() {
++    for (auto it = g_orphans.begin(); it != g_orphans.end();) {
++        Entity e;
++        const TaskRead r = readTask(*it, &e);
++        if (r == taskCompleted || r == taskFailed) {
++            unpin(*it);
++            it = g_orphans.erase(it);
++        } else {
++            ++it;
++        }
++    }
++}
++
+ // Pins the task a create native returned, waits for it, and takes the entity out of it.
+-// Task layout: +0x00 type record, status byte +0x12 (3 running, 5 done), +0x20 error (0 when none),
+-// +0x28 the 16-byte entity reference.
+ BOOL finish(uint64_t task, Entity* out, const char* what) {
+     *out = Entity{};
+-    uint64_t holder[4] = {};
+-    if (!readable(task, 0x40) || engineCall(kPinRva, holder, reinterpret_cast<void*>(task)) ||
+-        !static_cast<uint32_t>(holder[0])) {
++    Pinned p;
++    if (!pin(task, p)) {
+         vhLog("%s: the create native gave no task it could hold", what);
+         return FALSE;
+     }
+-    uint64_t q[8] = {};
+     for (int frame = 0; frame < kMaxFrames; frame++) {
+-        uint64_t at = resolveStrong(static_cast<uint32_t>(holder[0]));
+-        if (at && rd(at, q, sizeof(q)) && ((q[2] >> 16) & 0xFF) == 5) {
+-            engineCall(kUnpinRva, holder, nullptr);  // released only once done: an early release corrupted the heap
+-            if (q[4]) {
++        const TaskRead r = readTask(p, out);
++        if (r == taskCompleted || r == taskFailed) {
++            unpin(p);  // released only once done: an early release corrupted the heap
++            if (r == taskFailed) {
++                *out = Entity{};
+                 vhLog("%s: the game refused it (error object at +0x20)", what);
+                 return FALSE;
+             }
+-            memcpy(out, &q[5], sizeof(Entity));
+-            return out->valid();
++            return TRUE;
+         }
+         scriptWait(0);
+     }
+-    // shortcut: a task still running after kMaxFrames stays pinned for good (a small leak), as releasing a running
+-    // task corrupts the heap; a real fix would hand it to a per-frame sweeper.
+-    vhLog("%s: not done after %d frames", what, kMaxFrames);
++    // A task still running after kMaxFrames stays pinned (releasing a running task corrupts the heap) and
++    // is swept once it settles, by the next task poll.
++    g_orphans.push_back(p);
++    vhLog("%s: not done after %d frames; its task is kept until it settles", what, kMaxFrames);
+     return FALSE;
+ }
+ 
+@@ -212,26 +255,73 @@ VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
+     return finish(nativeCall()[0], out, what);
+ }
+ 
+-VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
+-    const char* what = "spawnPed";
+-    if (!out || !ready(what)) return FALSE;
+-    uint32_t token = tokenFor(kPedTask);
+-    if (!token) return vhLog("%s: no ped task type in this script program", what), FALSE;
+-    // The game's own calls: model, position, heading, true, false, true, (unread), a per-call u64 (0 works),
+-    // -15793149, true, two cells {0, a managed object} (0, 0 work), type token.
++// The same without waiting: each object takes the game a frame or more, and one after the other a stage of 200 took
++// 14 seconds. Script thread only, as spawnObject. A ticket is polled until it says 1 or -1, then it is over.
++namespace {
++struct Making {
++    Pinned task;
++    uint32_t ticket;
++};
++std::vector<Making> g_making;
++uint32_t g_makingNext = 1;
++}  // namespace
++
++VH_API uint32_t spawnObjectBegin(uint64_t modelKey, Vector3 pos) {
++    const char* what = "spawnObjectBegin";
++    if (g_making.size() >= 64 || !ready(what)) return 0;
++    uint32_t token = tokenFor(kObjectTask);
++    if (!token) return vhLog("%s: no object task type in this script program", what), 0;
++    uint64_t cells[11] = {modelKey, 0, 0, 0, 1, 0, 0, 0, 0, 0, token};
++    memcpy(&cells[1], &pos, 16);
++    nativeInit(kCreateObject);
++    for (uint64_t c : cells) nativePush64(c);
++    Making m{};
++    if (!pin(nativeCall()[0], m.task)) return vhLog("%s: the create native gave no task it could hold", what), 0;
++    m.ticket = g_makingNext++;
++    if (!g_makingNext) g_makingNext = 1;
++    g_making.push_back(m);
++    return m.ticket;
++}
++
++VH_API int spawnObjectPoll(uint32_t ticket, Object* out) {
++    if (!out) return -1;
++    *out = Object{};
++    for (auto it = g_making.begin(); it != g_making.end(); ++it) {
++        if (it->ticket != ticket) continue;
++        const TaskRead r = readTask(it->task, out);
++        if (r != taskCompleted && r != taskFailed) return 0;
++        unpin(it->task);  // only once done, as in finish()
++        g_making.erase(it);
++        if (r == taskCompleted) return 1;
++        *out = Object{};
++        return -1;
++    }
++    return -1;
++}
++
++namespace {
++// The game's own calls: model, position, heading, true, false, true, (unread), a per-call u64 (0 works),
++// -15793149, true, two cells {0, a managed object} (0, 0 work), type token. Shared by spawnPed and the
++// resident task driver below.
++void pushPedCreate(uint64_t modelKey, Vector3 pos, float heading, uint32_t token) {
+     uint64_t cells[14] = {modelKey, 0, 0, 0, 1, 0, 1, 0, 0, static_cast<uint32_t>(-15793149), 1, 0, 0, token};
+     memcpy(&cells[1], &pos, 16);
+     memcpy(&cells[3], &heading, 4);
+     nativeInit(kCreatePed);
+     for (uint64_t c : cells) nativePush64(c);
+-    return finish(nativeCall()[0], out, what);
+ }
++}  // namespace
+ 
+-VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {
+-    const char* what = "spawnVehicle";
++VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
++    const char* what = "spawnPed";
+     if (!out || !ready(what)) return FALSE;
+-    uint32_t token = tokenFor(kVehicleTask);
+-    if (!token) return vhLog("%s: no vehicle task type in this script program", what), FALSE;
++    uint32_t token = tokenFor(kPedTask);
++    if (!token) return vhLog("%s: no ped task type in this script program", what), FALSE;
++    pushPedCreate(modelKey, pos, heading, token);
++    return finish(nativeCall()[0], out, what);
++}
++
++static void pushVehicleCreate(uint64_t modelKey, Vector3 pos, float heading, uint32_t token) {
+     // The 96-byte block as the game's own calls fill it: model at +0x00, -1 at +0x1C, position at +0x20,
+     // heading at +0x30, flags 0x10100 at +0x38, -1.0f at +0x54; then the cancel token (0) and the type token.
+     uint64_t cells[14] = {modelKey, 0, 0, 0xFFFFFFFF00000000ull};
+@@ -240,5 +330,74 @@ VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle*
+     cells[7] = 0x10100, cells[10] = 0xBF80000000000000ull, cells[13] = token;
+     nativeInit(kCreateVehicle);
+     for (uint64_t c : cells) nativePush64(c);
++}
++
++VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {
++    const char* what = "spawnVehicle";
++    if (!out || !ready(what)) return FALSE;
++    uint32_t token = tokenFor(kVehicleTask);
++    if (!token) return vhLog("%s: no vehicle task type in this script program", what), FALSE;
++    pushVehicleCreate(modelKey, pos, heading, token);
+     return finish(nativeCall()[0], out, what);
+ }
++
++// ---------------------------------------------------------------------------
++// The resident task driver (SixM, remote_ops.h): the same creation call and pinning as
++// spawnPed, but submit, poll and release as separate steps, so the C006 lifecycle in RemotePeds
++// can own a task across frames, a timeout and a plugin reload. Script fiber only.
++// ---------------------------------------------------------------------------
++namespace {
++class GameTasks final : public VhTaskDriver {
++    std::unordered_map<uint64_t, Pinned> tasks_;
++    uint64_t next_ = 0;
++
++public:
++    uint64_t beginPed(uint64_t modelKey, Vector3 pos, float headingRad) override {
++        return begin("remote ped", kPedTask, pushPedCreate, modelKey, pos, headingRad);
++    }
++    uint64_t beginVehicle(uint64_t modelKey, Vector3 pos, float headingRad) override {
++        return begin("remote vehicle", kVehicleTask, pushVehicleCreate, modelKey, pos, headingRad);
++    }
++private:
++    uint64_t begin(const char* what, uint64_t taskType, void (*push)(uint64_t, Vector3, float, uint32_t),
++                   uint64_t modelKey, Vector3 pos, float headingRad) {
++        sweepOrphans();
++        if (!ready(what)) return 0;
++        uint32_t token = tokenFor(taskType);
++        if (!token) return vhLog("%s: no task type in this script program", what), 0;
++        // Reserve storage before dispatch. An ambiguous post-dispatch failure
++        // retains the ticket and blocks duplicate creation for this identity.
++        if (next_ == UINT64_MAX) return 0;
++        const uint64_t id = ++next_;
++        try { tasks_.try_emplace(id); } catch (...) { return 0; }
++        push(modelKey, pos, headingRad, token);
++        const uint64_t task = nativeCall()[0];
++        if (nativeLastCallStatus() != VHCallStatus::Returned || !pin(task, tasks_.at(id))) {
++            vhLog("%s: submission outcome unknown; retaining ticket", what);
++            tasks_.at(id) = {};
++        }
++        return id;
++    }
++public:
++    int poll(uint64_t task, Entity* out) override {
++        sweepOrphans();
++        auto it = tasks_.find(task);
++        if (it == tasks_.end()) return 3;
++        if (!it->second.holder[0]) return taskRunning;
++        const TaskRead r = readTask(it->second, out);
++        return r == taskUnreadable ? taskRunning : static_cast<int>(r);  // unreadable: running, as far as we know
++    }
++    void release(uint64_t task) override {
++        auto it = tasks_.find(task);
++        if (it == tasks_.end()) return;
++        Entity e;
++        const TaskRead r = readTask(it->second, &e);
++        if (r == taskCompleted || r == taskFailed) unpin(it->second);
++        else g_orphans.push_back(it->second);  // never unpin a running task: the sweeper settles it
++        tasks_.erase(it);
++    }
++};
++GameTasks g_gameTasks;
++}  // namespace
++
++VhTaskDriver& vhSpawnTasks() { return g_gameTasks; }
+diff --git a/tests/overlaypicktest.cpp b/tests/overlaypicktest.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d3947094884624406fae70838e3c65f5186ee9f
+--- /dev/null
++++ b/tests/overlaypicktest.cpp
+@@ -0,0 +1,118 @@
++// Which game window the overlay covers, without windows: build/Release/overlaypicktest.exe
++// Cases from VODKA 0.7.5 letterboxing (a 16:9 game window over a full-monitor `larp-backdrop`).
++#include <cstdio>
++#include <cstring>
++
++#include "../src/overlay_pick.h"
++
++using namespace overlay_pick;
++
++static int g_failed = 0;
++#define CHECK(cond)                                                    \
++    do {                                                               \
++        if (!(cond)) {                                                 \
++            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
++            ++g_failed;                                                \
++        }                                                              \
++    } while (0)
++
++static Win win(uintptr_t h, const wchar_t* cls, long l, long t, long r, long b) {
++    Win w;
++    w.hwnd = h;
++    w.cls = cls;
++    w.visible = true;
++    w.ours = true;
++    w.left = l;
++    w.top = t;
++    w.right = r;
++    w.bottom = b;
++    w.clientW = r - l;
++    w.clientH = b - t;
++    return w;
++}
++
++int main() {
++    // 2560x1600 monitor, 16:9 game letterboxed to 2560x1440 at y=80, backdrop over the whole monitor.
++    Win backdrop = win(0x10, L"larp-backdrop", 0, 0, 2560, 1600);
++    backdrop.toolWindow = true;
++    Win game = win(0x20, L"larp", 0, 80, 2560, 1520);
++    Win console = win(0x30, L"ConsoleWindowClass", 0, 0, 3000, 2000);
++    Win overlay = win(0x40, L"ViceHookOverlay", 0, 80, 2560, 1520);
++    overlay.toolWindow = true;
++    std::vector<Win> wins{overlay, game, backdrop, console};
++
++    // The old pick (biggest window) chose the backdrop; it is never a candidate now.
++    CHECK(skipReason(backdrop) != nullptr);
++    CHECK(std::wcscmp(skipReason(backdrop), L"letterbox backdrop") == 0);
++    CHECK(skipReason(console) != nullptr);
++    CHECK(skipReason(overlay) != nullptr);
++    CHECK(skipReason(game) == nullptr);
++
++    // Game in front: covered as the foreground window.
++    Pick p = pickGameWindow(wins, game.hwnd, 0);
++    CHECK(p.hwnd == game.hwnd && p.why == Why::Foreground);
++    // Another app in front: the game window is still the largest candidate.
++    p = pickGameWindow(wins, 0x999, 0);
++    CHECK(p.hwnd == game.hwnd && p.why == Why::Largest);
++    // The backdrop in front (a click on the black bars): keep the current game window.
++    p = pickGameWindow(wins, backdrop.hwnd, game.hwnd);
++    CHECK(p.hwnd == game.hwnd && p.why == Why::Kept);
++
++    // A tool window without the backdrop class, an owned window, a zero-size and a hidden window are skipped.
++    Win tool = win(0x50, L"SomeTool", 0, 0, 4000, 4000);
++    tool.toolWindow = true;
++    Win owned = win(0x51, L"#32770", 0, 0, 4000, 4000);
++    owned.owned = true;
++    Win empty = win(0x52, L"larp", 0, 0, 0, 0);
++    Win hidden = win(0x53, L"larp", 0, 0, 4000, 4000);
++    hidden.visible = false;
++    std::vector<Win> noisy{tool, owned, empty, hidden, game};
++    p = pickGameWindow(noisy, tool.hwnd, 0);
++    CHECK(p.hwnd == game.hwnd && p.why == Why::Largest);
++    p = pickGameWindow(noisy, owned.hwnd, game.hwnd);
++    CHECK(p.hwnd == game.hwnd && p.why == Why::Kept);
++
++    // The game re-creates its window (a display-mode switch): the new foreground window wins.
++    Win game2 = win(0x21, L"larp", 0, 0, 1920, 1080);
++    std::vector<Win> switched{game2, backdrop};
++    p = pickGameWindow(switched, game2.hwnd, game.hwnd);
++    CHECK(p.hwnd == game2.hwnd && p.why == Why::Foreground);
++    // Only the backdrop left: nothing to cover.
++    p = pickGameWindow({backdrop, console}, backdrop.hwnd, 0);
++    CHECK(p.hwnd == 0 && p.why == Why::None);
++
++    // A smaller second game window in front beats a bigger one behind (cover what is in front).
++    Win small = win(0x22, L"larp", 100, 100, 900, 700);
++    p = pickGameWindow({game, small}, small.hwnd, game.hwnd);
++    CHECK(p.hwnd == small.hwnd);
++
++    // Shown or hidden.
++    CHECK(hiddenReason(false, false, game.hwnd, false, true) == nullptr);
++    CHECK(hiddenReason(false, true, game.hwnd, false, true) != nullptr);
++    CHECK(hiddenReason(true, false, game.hwnd, false, true) != nullptr);
++    CHECK(hiddenReason(false, false, 0, false, true) != nullptr);
++    CHECK(hiddenReason(false, false, game.hwnd, true, true) != nullptr);
++    CHECK(std::strcmp(hiddenReason(false, false, game.hwnd, false, false), "another app is in front") == 0);
++
++    // Covered: VODKA promoted its game window to HWND_TOPMOST above the overlay.
++    CHECK(coveredAbove({game}, 0, 80, 2560, 1520) != nullptr);
++    CHECK(coveredAbove({backdrop}, 0, 80, 2560, 1520) != nullptr);
++    // Not covered: nothing of the game's above, another app's window, a window elsewhere, the overlay itself.
++    CHECK(coveredAbove({}, 0, 80, 2560, 1520) == nullptr);
++    Win other = win(0x60, L"Chrome_WidgetWin_1", 0, 0, 2560, 1600);
++    other.ours = false;
++    CHECK(coveredAbove({other}, 0, 80, 2560, 1520) == nullptr);
++    Win elsewhere = win(0x61, L"larp", 2560, 0, 4480, 1080);
++    CHECK(coveredAbove({elsewhere}, 0, 80, 2560, 1520) == nullptr);
++    CHECK(coveredAbove({overlay}, 0, 80, 2560, 1520) == nullptr);
++    Win minimized = game;
++    minimized.iconic = true;
++    CHECK(coveredAbove({minimized}, 0, 80, 2560, 1520) == nullptr);
++
++    if (g_failed) {
++        std::printf("overlaypicktest: %d failed\n", g_failed);
++        return 1;
++    }
++    std::printf("overlaypicktest: all passed\n");
++    return 0;
++}
+diff --git a/tests/reloadtest.cpp b/tests/reloadtest.cpp
+index 076dec391821b41d9ff53960313fad9ba93fee4a..c34be09ba0b6852acf95f5a32f3a7ce3eed76345 100644
+--- a/tests/reloadtest.cpp
++++ b/tests/reloadtest.cpp
+@@ -3,6 +3,8 @@
+ // while it is loaded, reloads.
+ //   reloadtest.exe <testplugin.asi>
+ #include "../src/core.cpp"
++// Use this test module to model one resident extension in a mixed plugin set.
++extern "C" __declspec(dllexport) void SixMRequiresProcessRestart() {}
+ 
+ namespace {
+ int g_failed;
+@@ -10,6 +12,29 @@ void expect(bool ok, const char* what) {
+     printf("%s %s\n", ok ? "pass" : "FAIL", what);
+     if (!ok) g_failed++;
+ }
++uint64_t pendingTicket{}, queuedTicket{};
++constexpr VhReplicaKey replica{1, 4, 1, 1};
++void reserveOnFiber() {
++    pendingTicket = reserveRemotePed(replica);
++    expect(pendingTicket && reserveRemotePed(replica) == pendingTicket, "duplicate enter uses same reservation");
++    queuedTicket = reserveRemotePed({1, 5, 1, 1});
++    expect(queuedTicket && remotePedState(queuedTicket) == VhPedState::reserved, "queued remote reserved");
++    for (;;) scriptWait(0);
++}
++struct TestOps final : c006::HostEntityOps {
++    bool completed{}, present{true};
++    unsigned starts{}, releases{}, destroys{};
++    msix::rt::Result<c006::HostTask> begin_create(std::string_view, const msix_rt_pose&, uint64_t) noexcept override {
++        ++starts; return c006::HostTask{1};
++    }
++    c006::TaskStatus poll(c006::HostTask) noexcept override {
++        return completed ? c006::TaskStatus{c006::TaskState::completed, {123,456}} : c006::TaskStatus{};
++    }
++    void release(c006::HostTask) noexcept override { ++releases; }
++    bool exists(c006::HostEntity e) noexcept override { return present && e == c006::HostEntity{123,456}; }
++    c006::DestroyOutcome destroy(c006::HostEntity) noexcept override { ++destroys; return c006::DestroyOutcome::deferred; }
++    void move(c006::HostEntity, const msix_rt_entity_state&) noexcept override {}
++};
+ void dummyKeys(DWORD, WORD, BYTE, BOOL, BOOL, BOOL, BOOL) {}
+ }  // namespace
+ 
+@@ -30,6 +55,12 @@ int wmain(int argc, wchar_t** argv) {
+     expect(loadPlugins() == 1, "one plugin loaded");
+     HMODULE first = g_plugins.empty() ? nullptr : g_plugins[0].module;
+     if (!first) return 1;
++    g_plugins.push_back({GetModuleHandleW(nullptr), 0, 0});
++    reloadPlugins();
++    expect(g_plugins.size() == 2 && g_plugins.front().module == first,
++           "resident extension keeps all plugins loaded on a reload request");
++    if (g_plugins.size() != 2) return 1;
++    g_plugins.pop_back();
+     wchar_t raw[MAX_PATH];
+     g_modNameW(first, raw, MAX_PATH);
+     expect(_wcsnicmp(raw, g_shadowRoot.c_str(), g_shadowRoot.size()) == 0, "loaded from a copy");
+@@ -52,7 +83,28 @@ int wmain(int argc, wchar_t** argv) {
+     expect(CopyFileW(argv[1], original.c_str(), FALSE) != 0, "the original can be overwritten while loaded");
+     keyboardHandlerRegister(reinterpret_cast<KeyboardHandler>(GetProcAddress(first, "pluginPathW")));  // never called
+     keyboardHandlerRegister(dummyKeys);
++    scriptRegister(first, reserveOnFiber);
++    runScripts();
++    expect(!remotePedBackendAvailable() && !reserveRemotePed(replica), "native backend closed and off-fiber reserve denied");
++    TestOps ops;
++    expect(g_remotePeds.bind(ops) && g_remotePeds.submit(pendingTicket, 1, {}) &&
++           !g_remotePeds.submit(pendingTicket, 1, {}), "single submission");
++    runScripts();
++    expect(ops.starts == 1 && g_remotePeds.counts().running == 1, "resident C006 dispatch");
+     reloadPlugins();
++    int newOwner{};
++    expect(!g_remotePeds.reserve(&newOwner, replica), "reload preserves unresolved ownership");
++    expect(!g_remotePeds.submit(queuedTicket, 1, {}), "reload cancels queued creation");
++    ops.completed = true;
++    runScripts();
++    expect(ops.releases == 1 && ops.destroys == 1 && g_remotePeds.counts().late == 1,
++           "late completion taken exactly once");
++    expect(g_remotePeds.counts().retiring == 1 && !g_remotePeds.reserve(&newOwner, replica),
++           "unconfirmed retirement blocks replacement");
++    ops.present = false;
++    runScripts();
++    expect(!g_remotePeds.counts().reservations && g_remotePeds.reserve(&newOwner, replica),
++           "confirmed matching retirement permits replacement");
+     expect(g_plugins.size() == 1, "one plugin after the reload");
+     HMODULE second = g_plugins.empty() ? nullptr : g_plugins[0].module;
+     wchar_t raw2[MAX_PATH] = {};
+diff --git a/tests/remoteopstest.cpp b/tests/remoteopstest.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f9961067fc598d2fb1c2fc50839d698050acd72
+--- /dev/null
++++ b/tests/remoteopstest.cpp
+@@ -0,0 +1,649 @@
++// Offline check of the resident remote-ped ops (SixM), no game: stand-in handlers for the natives
++// the ops call, written to the behaviour docs/REMOTE_PEDS.md cites for them, and a stand-in task driver,
++// driven through RemotePeds and the C006 lifecycle exactly as the resident pump script drives them.
++//   remoteopstest.exe
++#include "../src/core.cpp"
++
++#include <cmath>
++#include <map>
++
++namespace {
++int g_failed;
++void expect(bool ok, const char* what) {
++    printf("%s %s\n", ok ? "pass" : "FAIL", what);
++    if (!ok) g_failed++;
++}
++
++// ---- a stand-in world behind the natives ----------------------------------------------------
++struct WorldObject {  // not Object: types.h names the entity alias so
++    Vector3 pos{};
++    float heading = 0;
++    bool blocksEvents = false;
++    bool ours = true, mission = false, frozen = false, invincible = false, undeletable = false;
++};
++using Key = std::pair<uint64_t, uint64_t>;
++std::map<Key, WorldObject> g_world;
++unsigned g_existsCalls, g_deletePedCalls, g_deleteEntityCalls, g_coordsCalls, g_headingCalls, g_missionCalls, g_faultNext;
++
++Entity entityArg(const NativeContext* c, int i) {
++    Entity e;
++    e.a = c->args[i];
++    e.b = c->args[i + 1];
++    return e;
++}
++Key keyOf(Entity e) { return {e.a, e.b}; }
++WorldObject* find(Entity e) {
++    auto it = g_world.find(keyOf(e));
++    return it == g_world.end() ? nullptr : &it->second;
++}
++
++// DOES_ENTITY_EXIST: pool lookup; the null handle and a handle that no longer resolves give false.
++void hDoesEntityExist(NativeContext* c) {
++    ++g_existsCalls;
++    if (g_faultNext) {
++        --g_faultNext;
++        RaiseException(0xE0010014, 0, 0, nullptr);
++    }
++    c->ret[0] = find(entityArg(c, 0)) ? 1 : 0;
++}
++// DELETE_PED / DELETE_ENTITY: the ADDRESS of the 16-byte handle; deletes if the calling script owns it;
++// clears the handle also when it did not resolve or belongs to another script; leaves it when the
++// removal routine could not delete.
++void deleteViaPointer(NativeContext* c, unsigned& counter) {
++    ++counter;
++    auto* handle = reinterpret_cast<Entity*>(c->args[0]);
++    auto it = g_world.find(keyOf(*handle));
++    if (it == g_world.end() || !it->second.ours) {
++        *handle = Entity{};
++        return;
++    }
++    if (it->second.undeletable) return;
++    g_world.erase(it);
++    *handle = Entity{};
++}
++void hDeletePed(NativeContext* c) { deleteViaPointer(c, g_deletePedCalls); }
++void hDeleteEntity(NativeContext* c) { deleteViaPointer(c, g_deleteEntityCalls); }
++void hModel(NativeContext* c) { c->ret[0]=0x6B13B6B43F959856ull; }
++void hBelongs(NativeContext* c) {
++    auto* o = find(entityArg(c, 0));
++    c->ret[0] = o && o->ours ? 1 : 0;
++}
++void hMission(NativeContext* c) {
++    ++g_missionCalls;
++    if (auto* o = find(entityArg(c, 0))) o->mission = c->args[2] != 0 && c->args[3] != 0;
++}
++void hFreeze(NativeContext* c) {
++    if (auto* o = find(entityArg(c, 0))) o->frozen = c->args[2] != 0;
++}
++void hInvincible(NativeContext* c) {
++    if (auto* o = find(entityArg(c, 0))) o->invincible = c->args[2] != 0;
++}
++// SET_ENTITY_COORDS(Entity, Vector3, BOOL x4, float): the position is cells 2 and 3.
++void hCoords(NativeContext* c) {
++    expect(c->argc == 8 && c->args[4] == 0 && c->args[5] == 0 && c->args[6] == 0 &&
++           c->args[7] == 0xBF800000ull, "no-offset origin setter uses the eight-cell SDK signature");
++    ++g_coordsCalls;
++    if (auto* o = find(entityArg(c, 0))) memcpy(&o->pos, &c->args[2], 16);
++}
++void hHeading(NativeContext* c) {
++    ++g_headingCalls;
++    if (auto* o = find(entityArg(c, 0))) memcpy(&o->heading, &c->args[2], 4);
++}
++
++// ---- a stand-in task driver: tasks complete after a number of polls ---------------------------
++struct FakeTasks final : VhTaskDriver {
++    struct Task {
++        uint64_t model = 0;
++        Vector3 pos{};
++        float heading = 0;
++        int polls = 0, completeAfter = 2;
++        bool fail = false, done = false;
++        Entity ped;
++    };
++    std::map<uint64_t, Task> tasks;
++    uint64_t next = 0, nextPed = 0x1000;
++    int completeAfter = 3;  // polls; the dispatch tick already polls once, so 3 = completes on the third pump
++    bool failNext = false;
++    unsigned begun = 0, released = 0, parked = 0;
++    Task last{};
++
++    uint64_t beginPed(uint64_t model, Vector3 pos, float heading) override {
++        Task t;
++        t.model = model;
++        t.pos = pos;
++        t.heading = heading;
++        t.completeAfter = completeAfter;
++        t.fail = failNext;
++        failNext = false;
++        ++begun;
++        last = t;
++        tasks.emplace(++next, t);
++        return next;
++    }
++    uint64_t beginVehicle(uint64_t model, Vector3 pos, float heading) override {
++        return beginPed(model,pos,heading);
++    }
++    int poll(uint64_t id, Entity* out) override {
++        auto it = tasks.find(id);
++        if (it == tasks.end()) return 3;
++        Task& t = it->second;
++        if (!t.done) {
++            if (++t.polls < t.completeAfter) return 0;
++            t.done = true;
++            if (!t.fail) {
++                t.ped.a = ++nextPed;
++                t.ped.b = 0xE;
++                WorldObject o;
++                o.pos = t.pos;
++                o.heading = t.heading;
++                g_world[keyOf(t.ped)] = o;
++            }
++        }
++        if (t.fail) return 2;
++        *out = t.ped;
++        return 1;
++    }
++    void release(uint64_t id) override {
++        auto it = tasks.find(id);
++        if (it == tasks.end()) return;
++        if (!it->second.done) ++parked;
++        ++released;
++        tasks.erase(it);
++    }
++};
++
++msix_rt_pose poseAt(double x, double y, double z, double headingRad) {
++    msix_rt_pose p{};
++    p.position = {x, y, z};
++    p.orientation = {0.f, 0.f, static_cast<float>(std::sin(headingRad / 2)), static_cast<float>(std::cos(headingRad / 2))};
++    return p;
++}
++bool within(float a, double b) { return std::fabs(a - b) < 1e-4; }  // not "near": a windows.h macro
++Entity onlyPed() {
++    return g_world.size() == 1 ? Entity{g_world.begin()->first.first, g_world.begin()->first.second} : Entity{};
++}
++void pump(int ticks = 1) {
++    for (int i = 0; i < ticks; ++i) g_remotePeds.pump();
++}
++void hActive(NativeContext* c) { c->ret[0]=1; }
++void hInactive(NativeContext* c) { c->ret[0]=0; }
++void hOtherVehicleModel(NativeContext* c) { c->ret[0]=0x1234; }
++constexpr uint64_t kLoadingScreen=0x6F9A64F38E2B40A7ull, kScreenFadedOut=0x20D007B80AB8D37Full;
++Entity worldOnly(const Entity& except) {  // the one world object other than `except`
++    for (auto& [k, o] : g_world) if (Entity{k.first,k.second}!=except) return Entity{k.first,k.second};
++    return {};
++}
++Entity testSeat[3]{};
++Entity localVehicle{};
++Entity otherVehicle{};
++unsigned seatWrites{}, exitTasks{};
++void testVehicles(FakeTasks& tasks, c006::Limits limits) {
++    ResidentVehicleOps ops(tasks);
++    g_vehicleOps = &ops;
++    limits.destroy_attempts=UINT32_MAX;
++    expect(g_remoteVehicles.bind(ops,limits), "vehicle lifecycle uses same C006 owner");
++    g_natives[0x6DEF2C9A2589560Cull] = reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=vhObservedGanado;});
++    g_natives[0xA03313B33C26950Bull] = reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=find(entityArg(c,0))!=nullptr;});
++    g_natives[0xEA19D1F9563AA0E3ull] = reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=2;});
++    g_natives[0x8F49AC9944BF22DDull] = reinterpret_cast<void*>(+[](NativeContext* c){
++        const auto index=static_cast<int>(c->args[2])+1;
++        if (index>=0 && index<3) memcpy(c->ret,&testSeat[index],sizeof(Entity));
++    });
++    g_natives[0x3CD34B701F635079ull] = reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=c->ret[1]=0;});
++    g_natives[0xE5D157829F6B52FEull] = reinterpret_cast<void*>(+[](NativeContext* c){
++        const Entity v=entityArg(c,0).a==42 ? localVehicle : otherVehicle;
++        memcpy(c->ret,&v,sizeof v);
++    });
++    g_natives[0x61E3F9C208A4F29Dull] = reinterpret_cast<void*>(+[](NativeContext* c){
++        const Entity a=entityArg(c,0), v=entityArg(c,2);
++        const auto index=static_cast<int>(c->args[4])+1;
++        if (index<0 || index>2) return;
++        ++seatWrites; testSeat[index]=a;
++        (a.a==42 ? localVehicle : otherVehicle)=v;
++    });
++    g_natives[0xC090DDB8AFB2AB20ull] = reinterpret_cast<void*>(+[](NativeContext*){++exitTasks;});
++    auto frames=[](int n){while(n-->0) pumpRemoteWorld();};
++    const auto point=Vector3{1,2,3};
++    const VhReplicaKey key{83,104,1,4};
++    const auto ticket=reserveRemoteVehicle(key);
++    expect(ticket && ticket==reserveRemoteVehicle(key) &&
++           !remoteVehicleSubmit(ticket,0,point,0) && remoteVehicleSubmit(ticket,vhObservedGanado,point,0),
++           "vehicle reserve is idempotent, a model is required and submit dispatches once");
++    frames(4);
++    VhVehicleView view{};
++    expect(remoteVehicleState(ticket)==VhPedState::owned && remoteVehicleRead(ticket,&view) &&
++           view.model==vhObservedGanado && view.position.x==1 && view.localSeat==-2 && view.passengers==2,
++           "owned native vehicle reports expected model, transform, capacity and no local rider");
++    testSeat[1]={99,4};
++    expect(!remoteVehicleSeat(ticket,0,0) && seatWrites==0,"occupied passenger seat is never displaced");
++    testSeat[1]={};
++    expect(remoteVehicleSeat(ticket,0,-1) && remoteVehicleRead(ticket,&view) && view.localSeat==-1 &&
++           remoteVehicleSeat(ticket,0,-1) && seatWrites==1,"local driver transition is confirmed and idempotent");
++    const auto moved=g_coordsCalls;
++    remoteVehiclePresent(ticket,{7,8,9},0);
++    expect(g_coordsCalls==moved,"ordinary presentation cannot move the locally driven vehicle");
++    expect(remoteVehicleCorrect(ticket,{3,4,5},0.5f) && remoteVehicleRead(ticket,&view) &&
++           within(view.position.y,4) && within(view.headingRad,0.5),
++           "explicit correction for the verified driver has independent transform readback");
++    expect(!remoteVehicleUnseat(ticket,0) && !remoteVehicleUnseat(ticket,0) && exitTasks==1 &&
++           !remoteVehicleSeat(ticket,0,-1),"late dismount is issued once and never accepted before readback");
++    localVehicle={9,9}; testSeat[0]={};
++    expect(!remoteVehicleUnseat(ticket,0) && exitTasks==1,"dismount never targets another vehicle");
++    localVehicle={};
++    expect(remoteVehicleUnseat(ticket,0) && !remoteVehicleCorrect(ticket,{2,4,8},0),"on-foot read confirms dismount and revokes driver correction");
++    expect(remoteVehicleSeat(ticket,0,0),"verified re-entry after dismount");
++    const auto remote=reserveRemotePed({12,78,13,2});
++    expect(remote && remotePedSubmit(remote,0x6B13B6B43F959856ull,point,0),"separate owned remote actor for a passenger");
++    frames(4);
++    g_natives[0xD225B15A307E896Eull]=reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=find(entityArg(c,0))!=nullptr;});
++    expect(remoteVehicleSeat(ticket,remote,1) && testSeat[2].valid() && testSeat[2]!=testSeat[1],
++           "a second ticket-owned actor can board a distinct passenger seat");
++    expect(!remoteVehicleSeat(ticket,ticket,-1) && !remoteVehicleSeat(ticket,remote,2),"wrong-kind ticket and seat beyond capacity refused");
++    auto owner=g_reservationCaller; Script stranger{};
++    stranger.fiber=GetCurrentFiber(); g_reservationCaller=&stranger;
++    expect(!remoteVehicleRead(ticket,&view) && !remoteVehicleUnseat(ticket,remote),"another fibre owner cannot inspect or eject the actor");
++    g_reservationCaller=owner;
++    expect(!remoteVehicleUnseat(ticket,remote),"remote dismount starts pending");
++    otherVehicle={};testSeat[2]={};
++    expect(remoteVehicleUnseat(ticket,remote),"remote passenger exit confirmed on both observations");
++    cancelRemotePed(remote);
++    frames(5);
++    const auto deletes=g_deleteEntityCalls;
++    cancelRemoteVehicle(ticket);
++    frames(30);
++    expect(g_deleteEntityCalls==deletes && remoteVehicleState(ticket)==VhPedState::retiring,
++           "occupied vehicle retained during retirement");
++    localVehicle={};testSeat[1]={};
++    frames(6);
++    expect(remoteVehicleState(ticket)==VhPedState::absent && g_deleteEntityCalls==deletes+1,
++           "checked vehicle deletion confirmed once all seats empty");
++    tasks.completeAfter=24;
++    const auto second=reserveRemoteVehicle(key);
++    expect(second!=ticket && remoteVehicleSubmit(second,vhObservedGanado,point,0),"new vehicle incarnation has a new ticket");
++    frames(2);
++    g_remoteVehicles.detach(g_reservationCaller);
++    expect(!reserveRemoteVehicle(key),"disconnected pending vehicle cannot be duplicated");
++    frames(32);
++    expect(g_world.empty() && g_remoteVehicles.counts().late==1 && g_deleteEntityCalls==deletes+2,
++           "disconnected late vehicle is settled and retired exactly once");
++    const auto stale=reserveRemoteVehicle(key);
++    expect(remoteVehicleSubmit(stale,vhObservedGanado,point,0),"pre-reload submission accepted");
++    frames(2);
++    ops.invalidateWorld();g_remoteVehicles.invalidateWorld();
++    frames(32);
++    expect(g_deleteEntityCalls==deletes+2 && !reserveRemoteVehicle(key) && g_remoteVehicles.counts().retiring==1,
++           "unresolved old-world identity blocks duplication without deleting in the new world");
++    g_world.clear();
++    frames(5);
++    const auto next=reserveRemoteVehicle(key);
++    expect(next && next!=stale && remoteVehicleSubmit(next,vhObservedGanado,point,0),
++           "confirmed removal by the title releases old-world identity for a new generation");
++    cancelRemoteVehicle(next);
++    frames(2);
++
++    // SixM: the player died in their own car. The death fades the screen (no
++    // loading screen), every reservation is released, and the car was held as an old-world identity for ever: never
++    // deleted, and every later creation on that game refused ("not_created", state absent), theirs and everyone's.
++    tasks.completeAfter=3;
++    frames(40);
++    expect(g_world.empty() && !g_remoteVehicles.hasReservations(),"earlier vehicles settled before the fade checks");
++    const VhReplicaKey own{83,201,1,1}, other{83,202,1,1}, loadedKey{83,203,1,1}, after{83,204,1,1}, renamed{83,205,1,1};
++    const auto wreck=reserveRemoteVehicle(own);
++    expect(wreck && remoteVehicleSubmit(wreck,vhObservedGanado,point,0),"the player's own car is submitted");
++    frames(4);
++    expect(remoteVehicleState(wreck)==VhPedState::owned && remoteVehicleSeat(wreck,0,-1),"the player drives it");
++    const auto wreckEntity=onlyPed();
++    const auto beforeFade=g_deleteEntityCalls;
++    g_natives[kScreenFadedOut]=reinterpret_cast<void*>(&hActive);
++    frames(10);
++    cancelRemoteVehicle(wreck);  // what SixM does when its observation interval ends
++    g_natives[kScreenFadedOut]=reinterpret_cast<void*>(&hInactive);
++    frames(10);
++    expect(g_deleteEntityCalls==beforeFade && remoteVehicleState(wreck)==VhPedState::retiring && !reserveRemoteVehicle(own),
++           "after the fade the occupied car is kept, and its server identity is not duplicated");
++    const auto second2=reserveRemoteVehicle(other);
++    expect(second2 && remoteVehicleSubmit(second2,vhObservedGanado,point,0),"another car is submitted after the fade");
++    frames(4);
++    expect(remoteVehicleState(second2)==VhPedState::owned,"another car is created while the old one is still occupied");
++    localVehicle={}; testSeat[0]={};  // respawned beside it: the wreck is empty
++    frames(40);
++    expect(g_deleteEntityCalls==beforeFade+1 && !find(wreckEntity),"a car held across a fade alone is proven again and deleted once empty");
++    const auto again=reserveRemoteVehicle(own);
++    expect(again && again!=wreck && remoteVehicleSubmit(again,vhObservedGanado,point,0),"the same server car can be made again");
++    frames(4);
++    expect(remoteVehicleState(again)==VhPedState::owned,"and it is created");
++    cancelRemoteVehicle(again); cancelRemoteVehicle(second2);
++    frames(40);
++    expect(g_world.empty() && !g_remoteVehicles.hasReservations(),"the fade checks' cars are retired");
++
++    // A fade after which the handle names another model: never touched, other cars still created.
++    const auto changed=reserveRemoteVehicle(renamed);
++    expect(changed && remoteVehicleSubmit(changed,vhObservedGanado,point,0),"a car before a second fade");
++    frames(4);
++    const auto changedEntity=onlyPed();
++    const auto beforeChange=g_deleteEntityCalls;
++    g_natives[kScreenFadedOut]=reinterpret_cast<void*>(&hActive);
++    frames(5);
++    g_natives[kScreenFadedOut]=reinterpret_cast<void*>(&hInactive);
++    g_natives[0x6DEF2C9A2589560Cull]=reinterpret_cast<void*>(&hOtherVehicleModel);
++    frames(2);
++    g_natives[0x6DEF2C9A2589560Cull]=reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=vhObservedGanado;});
++    frames(40);
++    expect(g_deleteEntityCalls==beforeChange && find(changedEntity) && !reserveRemoteVehicle(renamed),
++           "a handle that reads another model after a fade is never deleted, and stays unresolved");
++    g_world.erase(keyOf(changedEntity));
++    frames(5);
++    const auto renamedAgain=reserveRemoteVehicle(renamed);
++    expect(renamedAgain && renamedAgain!=changed,"its server identity is released once the title confirms it is gone");
++    cancelRemoteVehicle(renamedAgain);
++    frames(5);
++
++    // A loading screen keeps the old rule for the old car (never moved, boarded or deleted; its server identity not
++    // duplicated) but no longer refuses every other car while it exists.
++    const auto loadedCar=reserveRemoteVehicle(loadedKey);
++    expect(loadedCar && remoteVehicleSubmit(loadedCar,vhObservedGanado,point,0),"a car before a loading screen");
++    frames(4);
++    const auto loadedEntity=onlyPed();
++    const auto beforeLoading=g_deleteEntityCalls;
++    g_natives[kLoadingScreen]=reinterpret_cast<void*>(&hActive);
++    g_natives[kScreenFadedOut]=reinterpret_cast<void*>(&hActive);
++    frames(5);
++    g_natives[kLoadingScreen]=reinterpret_cast<void*>(&hInactive);
++    g_natives[kScreenFadedOut]=reinterpret_cast<void*>(&hInactive);
++    frames(40);
++    expect(g_deleteEntityCalls==beforeLoading && find(loadedEntity) && !reserveRemoteVehicle(loadedKey),
++           "a car held across a loading screen stays unresolved and is never deleted");
++    const auto fresh=reserveRemoteVehicle(after);
++    expect(fresh && remoteVehicleSubmit(fresh,vhObservedGanado,point,0),"a new car is submitted after the loading screen");
++    frames(4);
++    VhVehicleView freshView{};
++    expect(remoteVehicleState(fresh)==VhPedState::owned && remoteVehicleRead(fresh,&freshView) &&
++           worldOnly(loadedEntity).valid(),"and created beside the unresolved one");
++    g_world.erase(keyOf(loadedEntity));
++    frames(5);
++    const auto loadedAgain=reserveRemoteVehicle(loadedKey);
++    expect(loadedAgain && loadedAgain!=loadedCar,"the unresolved identity is released once the title confirms it is gone");
++    cancelRemoteVehicle(loadedAgain); cancelRemoteVehicle(fresh);
++    frames(40);
++    g_vehicleOps=nullptr;
++}
++}  // namespace
++
++int wmain() {
++    indexTable();
++    // The natives the ops call, bound to stand-ins by id as the scan binds handlers in game.
++    for(auto id : {0x6F9A64F38E2B40A7ull,0xAD6886E212DF34E0ull,0x20D007B80AB8D37Full})
++        g_natives[id]=reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=0;});
++    g_natives[0x84FAC91ED5FE7B56ull] = reinterpret_cast<void*>(+[](NativeContext*){});
++    g_natives[0x6C660BB25792A0F9ull] = reinterpret_cast<void*>(+[](NativeContext* c){
++        if (auto* o=find(entityArg(c,0))) memcpy(c->ret,&o->pos,sizeof o->pos);
++    });
++    g_natives[0x91D0AAF83DCF226Aull] = reinterpret_cast<void*>(+[](NativeContext* c){
++        if (auto* o=find(entityArg(c,0))) memcpy(c->ret,&o->heading,sizeof o->heading);
++    });
++    g_natives[0xD1F0E9882BD42914ull] = reinterpret_cast<void*>(&hDoesEntityExist);
++    g_natives[0x066C9A3A33F10EBFull] = reinterpret_cast<void*>(&hDeletePed);
++    g_natives[0x42E65B68B32C7387ull] = reinterpret_cast<void*>(&hDeleteEntity);
++    g_natives[0xF7D1A79123E63D77ull] = reinterpret_cast<void*>(&hMission);
++    g_natives[0x6471F11FF69D8A77ull] = reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=42; c->ret[1]=0;});
++    g_natives[0x9268240B607556B2ull] = reinterpret_cast<void*>(+[](NativeContext* c) {
++        if (auto* object = find(entityArg(c, 0))) object->blocksEvents = c->args[2] != 0;
++    });
++    g_natives[0x6DEF2C9A2589560Cull] = reinterpret_cast<void*>(&hModel);
++    g_natives[0x341ECCCD9DD4E67Full] = reinterpret_cast<void*>(&hBelongs);
++    g_natives[0x53E25C7ADC65CCAEull] = reinterpret_cast<void*>(&hCoords);
++    g_natives[0xBA3B9AE430D463F9ull] = reinterpret_cast<void*>(&hHeading);
++    g_natives[0x294E68AB82610485ull] = reinterpret_cast<void*>(&hFreeze);
++    g_natives[0x3BD903475A3C78C9ull] = reinterpret_cast<void*>(&hInvincible);
++    std::string missing;
++    expect(residentOpsNativesBound(&missing), "every native the ops call is bound");
++    g_natives.erase(0x3BD903475A3C78C9ull);
++    expect(!residentOpsNativesBound(&missing) && missing == "SET_ENTITY_INVINCIBLE", "a missing native is named");
++    g_natives[0x3BD903475A3C78C9ull] = reinterpret_cast<void*>(&hInvincible);
++
++    // Natives run only inside a script fiber on the tick thread, as the resident pump script does.
++    Script script{};
++    g_tickThread = GetCurrentThreadId();
++    g_current = &script;
++
++    FakeTasks tasks;
++    ResidentPedOps ops(tasks,{true,true,true});
++    c006::Limits limits;
++    limits.dispatch_per_tick = 4;
++    limits.max_in_flight = 4;
++    limits.creation_timeout_ticks = 10;
++    limits.destroy_retry_ticks = 2;
++    limits.destroy_attempts = 3;
++    limits.liveness_check_ticks = 3;
++    expect(g_remotePeds.bind(ops, limits), "the resident backend binds the ops");
++    expect(!g_remotePeds.bind(ops, limits), "it binds once");
++    Script& owner=script;
++    owner.fiber=ConvertThreadToFiber(nullptr);
++    expect(owner.fiber!=nullptr,"test fiber initialized");
++
++    // ---- create, own, move, retire ----
++    const uint64_t model = 0x6B13B6B43F959856ull;
++    g_titleBackend=true;
++    const auto beforeLoad=g_remotePeds.reserve(&owner,{1,99,1,1});
++    expect(g_remotePeds.submit(beforeLoad,model,msix_rt_pose{}),"queue a creation before save");
++    const auto idle=g_natives[0x6F9A64F38E2B40A7ull];
++    g_natives[0x6F9A64F38E2B40A7ull]=reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=1;});
++    pumpRemoteWorld();
++    expect(tasks.begun==0,"loading revokes queued creation before native dispatch");
++    g_natives[0x6F9A64F38E2B40A7ull]=idle;
++    pumpRemoteWorld();
++    expect(tasks.begun==0 && !g_remotePeds.hasReservations(),"revoked creation cannot cross world boundary");
++    const auto t1 = g_remotePeds.reserve(&owner, {1, 7, 1, 1});
++    Script foreign{}; foreign.fiber=owner.fiber;
++    g_reservationCaller=&foreign;
++    expect(!remotePedSubmit(t1,model,{10,20,30},1.57f),"foreign fiber cannot submit");
++    g_reservationCaller=&owner;
++    expect(!remotePedSubmit(t1,model,{10,20,30},NAN),"invalid pose rejected");
++    expect(t1 && remotePedSubmit(t1,model,{10,20,30},1.5707963f), "a ticket is submitted with a model key and a pose");
++    expect(g_remotePeds.state(&owner, t1) == VhPedState::submitted, "SDK state: submitted");
++    pump();
++    expect(tasks.begun == 1 && tasks.last.model == model && within(tasks.last.pos.x, 10) && within(tasks.last.pos.y, 20) &&
++               within(tasks.last.pos.z, 30) && within(tasks.last.heading, 1.5707963),
++           "the creation native receives the model, the position and the heading in radians");
++    pump();
++    expect(g_remotePeds.counts().running == 1 && g_world.empty(), "running until the task completes");
++    pump();
++    Entity ped = onlyPed();
++    const auto* obj = find(ped);
++    expect(obj && obj->blocksEvents && obj->invincible, "owned replica ignores ambient events and local damage");
++    Vector3 readPos{}; float readHeading{};
++    expect(remotePedReadPose(t1,&readPos,&readHeading) && within(readPos.z,30) &&
++           within(readHeading,1.5707963),"SDK reads the owned character's actual transform");
++    Ped handle{};
++    expect(remotePedHandle(t1,&handle) && handle==ped,"SDK gives the ticket's own character handle (SixM emotes, body shape)");
++    g_reservationCaller=&foreign;
++    expect(!remotePedPresent(t1,{1,2,3},0) && !remotePedReadPose(t1,&readPos,&readHeading),"foreign fiber cannot move or observe");
++    expect(!remotePedHandle(t1,&handle) && !handle.valid(),"foreign fiber gets no handle");
++    g_reservationCaller=&owner;
++    expect(!remotePedHandle(t1+999,&handle) && !handle.valid() && !remotePedHandle(t1,nullptr),"unknown ticket or no output: none");
++    g_reservationCaller=&foreign;
++    g_reservationCaller=&owner;
++    VhPedVisual report{};
++    g_reservationCaller=&foreign;
++    uint32_t kitState=1;
++    expect(!remotePedKitState(t1,1,&kitState) && kitState==0,"foreign ticket has no wardrobe readback");
++    uint64_t seenModel=1;
++    expect(!remotePedModel(t1,&seenModel) && seenModel==0,"foreign ticket has no model readback");
++    expect(!remotePedVisual(t1,TRUE,&report),"foreign ticket cannot inspect or repair rendering");
++    g_reservationCaller=&owner;
++    static bool airborne=false;
++    static unsigned jumpCalls=0;
++    g_natives[0xFF5F4068312543A6ull]=reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=airborne;});
++    g_natives[0xFB1F984EF51BF79Eull]=reinterpret_cast<void*>(+[](NativeContext*){++jumpCalls;});
++    int jumping=-1;
++    expect(remotePedJump(t1,TRUE,&jumping) && jumping==0 && jumpCalls==1,"returned task is not observed playback");
++    airborne=true;
++    expect(remotePedJump(t1,FALSE,&jumping) && jumping==1 && jumpCalls==1,"checked airborne playback");
++    g_reservationCaller=&foreign;
++    expect(!remotePedJump(t1,TRUE,&jumping) && jumpCalls==1,"foreign jump denied");
++    g_reservationCaller=&owner;
++    VhDriveState drive{};
++    expect(remotePedDrive(t1,0,{0,0,0},0,0,&drive),"owned locomotion observation");
++    expect(!remotePedDrive(t1,3,{0,0,0},0,3,&drive),"unsupported travel blend refused");
++    g_reservationCaller=&foreign;
++    expect(!remotePedDrive(t1,1,{0,0,0},0,0,&drive),"foreign locomotion task refused");
++    g_reservationCaller=&owner;
++    int walk=-1,run=-1;
++    static float blend=-1;
++    g_natives[0x8E96ED3AE167D537ull]=reinterpret_cast<void*>(+[](NativeContext* c){memcpy(&blend,&c->args[2],sizeof(blend));});
++    for(int level : {0,1,2}) expect(remotePedGait(t1,level,&walk,&run) && blend==level,"owned motion blend reaches native");
++    g_reservationCaller=&foreign;
++    expect(!remotePedGait(t1,0,&walk,&run) && blend==2,"foreign motion request refused");
++    g_reservationCaller=&owner;
++    expect(!remotePedGait(t1,3,&walk,&run),"invalid motion level refused");
++    static int visible=0,alpha=0;
++    g_natives[0x805BFB3500369134ull]=reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=visible;});
++    g_natives[0xB050D415E44AFE9Dull]=reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=alpha;});
++    g_natives[0x37B27ED0E86B4B03ull]=reinterpret_cast<void*>(+[](NativeContext*){visible=1;});
++    g_natives[0xB88626548BB4610Bull]=reinterpret_cast<void*>(+[](NativeContext*){alpha=255;});
++    g_natives[0x3374F13934AF2850ull]=reinterpret_cast<void*>(+[](NativeContext* c){
++        *reinterpret_cast<float*>(c->args[2])=0.4f; *reinterpret_cast<float*>(c->args[3])=0.6f; c->ret[0]=1;
++    });
++    expect(!remotePedKitState(t1,1,&kitState),"unavailable kit reader is a failed observation");
++    g_natives[0x8822848B713C385Eull]=reinterpret_cast<void*>(+[](NativeContext* c){
++        c->ret[0]=c->args[2]==0xDC09F658u ? 0xFE010203u : 0u;
++    });
++    expect(remotePedKitState(t1,0xDC09F658u,&kitState) && kitState==0xFE010203u,"owned clothing kit preserves 32-bit state");
++    expect(remotePedKitState(t1,1,&kitState) && kitState==0,"successful zero is distinct from a missing reader");
++    expect(remotePedModel(t1,&seenModel) && seenModel==0x6B13B6B43F959856ull,"owned model read preserves full width");
++    expect(remotePedVisual(t1,FALSE,&report) && report.visible==0 && report.alpha==0 && report.ready==-1 &&
++           report.projected && report.x==0.4f,"unknown readiness remains unknown while owned anchor projects");
++    expect(remotePedVisual(t1,TRUE,&report) && report.visible==1 && report.alpha==255,"checked visibility and opacity repair");
++    expect(ped.valid() && obj && g_remotePeds.counts().live == 1, "the ped is owned once the task completed");
++    expect(obj && obj->mission && obj->frozen && obj->invincible && g_missionCalls == 1,
++           "a new ped is marked a mission entity, frozen and invincible");
++    expect(g_remotePeds.state(&owner, t1) == VhPedState::owned, "SDK state: owned");
++    expect(tasks.released == 1 && tasks.parked == 0, "the task was released once, after completion");
++    g_natives[0xD3651963B68394E5ull]=reinterpret_cast<void*>(+[](NativeContext* c){
++        Vector3 offset{2,3,4}; memcpy(c->ret,&offset,sizeof(offset));
++    });
++    static bool dispatched=false;
++    g_natives[0x1FBF2ED19E1C9F48ull]=reinterpret_cast<void*>(+[](NativeContext* c){
++        Vector3 offset{};memcpy(&offset,&c->args[4],sizeof(offset));
++        dispatched=c->argc==9 && entityArg(c,2).a==42 && offset.x==2 && c->args[7]==1500 && c->args[8]==1;
++    });
++    expect(remotePedDrive(t1,3,{11,22,33},0,1.5f,&drive) && dispatched && !obj->frozen,"finite travel task uses an owned pedestrian, read-only anchor and checked relative goal");
++    expect(remotePedPresent(t1,{11,22,33},3.14159265f), "a presented pose is accepted");
++    obj = find(ped);
++    expect(g_coordsCalls == 1 && g_headingCalls == 1 && obj && within(obj->pos.x, 11) && within(obj->pos.z, 33) &&
++               within(std::remainder(obj->heading-3.14159265, 6.28318531), 0),
++           "a live ped moves through SET_ENTITY_COORDS and SET_ENTITY_HEADING");
++    g_remotePeds.cancel(&owner, t1);
++    expect(g_remotePeds.state(&owner, t1) == VhPedState::retiring, "SDK state: retiring after cancel");
++    pump();
++    expect(g_deletePedCalls == 1 && g_world.empty(), "DELETE_PED received the handle's address and the ped is gone");
++    pump();
++    expect(g_remotePeds.counts().reservations == 0 && g_remotePeds.reserve(&owner, {1, 7, 1, 2}),
++           "retirement confirmed by DOES_ENTITY_EXIST frees the replica for its next generation");
++    g_remotePeds.cancel(&owner, g_remotePeds.reserve(&owner, {1, 7, 1, 2}));
++    pump();
++
++    // ---- a ped the title no longer lets us delete: the handle is cleared, the ped stays ----
++    g_deletePedCalls = 0;
++    const auto t2 = g_remotePeds.reserve(&owner, {1, 8, 1, 1});
++    expect(t2 && g_remotePeds.submit(t2, model, poseAt(0, 0, 0, 0)), "second ticket submitted");
++    pump(3);
++    ped = onlyPed();
++    expect(ped.valid() && g_remotePeds.counts().live == 1, "second ped owned");
++    find(ped)->ours = false;
++    g_remotePeds.cancel(&owner, t2);
++    pump(8);
++    expect(g_deletePedCalls == 0 && g_world.size() == 1, "foreign ownership suppressed deletion");
++    expect(g_remotePeds.counts().quarantined == 1 && g_remotePeds.counts().failedRetirements == 1 &&
++               !g_remotePeds.reserve(&owner, {1, 8, 1, 2}),
++           "an unretirable ped quarantines its replica key");
++    expect(ops.counts().notOwned >= 1, "the ops noticed the ped was not ours");
++    g_world.clear();
++
++    // ---- a handle the delete natives leave untouched: fallback, then failure ----
++    g_deletePedCalls = g_deleteEntityCalls = 0;
++    const auto t3 = g_remotePeds.reserve(&owner, {1, 9, 1, 1});
++    expect(t3 && g_remotePeds.submit(t3, model, poseAt(0, 0, 0, 0)), "third ticket submitted");
++    pump(3);
++    ped = onlyPed();
++    find(ped)->undeletable = true;
++    g_remotePeds.cancel(&owner, t3);
++    pump(1);
++    expect(g_deletePedCalls == 1 && g_deleteEntityCalls == 1 && ops.counts().destroyFallbacks == 1,
++           "an untouched handle triggers the DELETE_ENTITY fallback once per attempt");
++    find(ped)->undeletable = false;
++    pump(3);
++    // The quarantined slot of the second scenario stays counted by design; everything else is free.
++    const auto quarantined = g_remotePeds.counts().quarantined;
++    expect(g_world.empty() && g_remotePeds.counts().reservations == quarantined &&
++               g_remotePeds.reserve(&owner, {1, 9, 1, 2}),
++           "a later attempt deletes it and frees the slot");
++    g_remotePeds.cancel(&owner, g_remotePeds.reserve(&owner, {1, 9, 1, 2}));  // a reserved slot clears at once
++
++    // ---- an existence check that faults reports the ped as present ----
++    WorldObject stray;
++    Entity strayPed;
++    strayPed.a = 0xABC;
++    strayPed.b = 0xE;
++    g_world[keyOf(strayPed)] = stray;
++    g_faultNext = 1;
++    expect(ops.exists(ResidentPedOps::fromEntity(strayPed)) && ops.counts().existsUnknown == 1,
++           "a faulting DOES_ENTITY_EXIST is reported as present, never as gone");
++    expect(ops.exists(ResidentPedOps::fromEntity(strayPed)) && !ops.exists(ResidentPedOps::fromEntity(Entity{})),
++           "existence by pool lookup; the null handle is absent");
++    g_world.clear();
++
++    // ---- a creation the title fails frees the slot; a timed-out one keeps it until the task settles ----
++    tasks.failNext = true;
++    const auto t4 = g_remotePeds.reserve(&owner, {1, 10, 1, 1});
++    expect(t4 && g_remotePeds.submit(t4, model, poseAt(0, 0, 0, 0)), "fourth ticket submitted");
++    pump(4);
++    expect(g_remotePeds.counts().reservations == quarantined && tasks.released == 4 && g_world.empty(),
++           "a failed creation releases its task and frees the replica");
++    tasks.completeAfter = 30;  // longer than the 10-tick timeout
++    const auto t5 = g_remotePeds.reserve(&owner, {1, 11, 1, 1});
++    expect(t5 && g_remotePeds.submit(t5, model, poseAt(0, 0, 0, 0)), "fifth ticket submitted");
++    pump(13);
++    expect(g_remotePeds.counts().reservations == quarantined + 1 && g_remotePeds.counts().running == 1 &&
++               g_remotePeds.state(&owner, t5) == VhPedState::retiring && tasks.parked == 0,
++           "a timed-out creation keeps its slot and its task");
++    pump(25);
++    expect(g_remotePeds.counts().late == 1 && g_world.empty() && g_remotePeds.counts().reservations == quarantined &&
++               tasks.released == 5 && tasks.parked == 0,
++           "the late ped was destroyed exactly once, the task released once, the slot freed");
++    tasks.completeAfter = 3;
++
++    // ---- a ped the title removes on its own is reported lost ----
++    const auto t6 = g_remotePeds.reserve(&owner, {1, 12, 1, 1});
++    expect(t6 && g_remotePeds.submit(t6, model, poseAt(0, 0, 0, 0)), "sixth ticket submitted");
++    pump(3);
++    expect(g_remotePeds.counts().live == 1, "sixth ped owned");
++    const auto deletions = g_deletePedCalls;
++    g_world.clear();  // culled by the title
++    pump(4);
++    expect(g_remotePeds.counts().live == 0 && g_remotePeds.counts().reservations == quarantined &&
++               g_deletePedCalls == deletions,
++           "a vanished ped frees its slot without a deletion");
++
++    const auto pendingReload=g_remotePeds.reserve(&owner,{91,42,3,7});
++    expect(g_remotePeds.submit(pendingReload,model,msix_rt_pose{}),"pending reload trial submits");
++    pumpRemoteWorld();
++    const auto taskId=tasks.next;
++    const auto polls=tasks.tasks.at(taskId).polls;
++    const auto releasedBefore=tasks.released;
++    g_natives[0x6F9A64F38E2B40A7ull]=reinterpret_cast<void*>(+[](NativeContext* c){c->ret[0]=1;});
++    for(int i=0;i<5;++i) pumpRemoteWorld();
++    expect(tasks.tasks.at(taskId).polls==polls && tasks.released==releasedBefore,"in-flight work parked throughout observed loading");
++    g_natives[0x6F9A64F38E2B40A7ull]=idle;
++    for(int i=0;i<30;++i) pumpRemoteWorld();
++    expect(tasks.released==releasedBefore+1 && g_world.empty() && g_remotePeds.counts().reservations==quarantined,
++           "late post-load completion retires once without an orphan");
++
++    testVehicles(tasks,limits);
++    g_reservationCaller=nullptr;
++    ConvertFiberToThread();
++    g_current = nullptr;
++    g_tickThread = 0;
++    printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
++    return g_failed ? 1 : 0;
++}
+diff --git a/tests/selftest.cpp b/tests/selftest.cpp
+index 68b175a75558853d79ffada09a80c3cce6b1caa8..7c83c64c148073831d537d809cf61d5e3227129d 100644
+--- a/tests/selftest.cpp
++++ b/tests/selftest.cpp
+@@ -113,9 +113,41 @@ void tracerTests() {
+     g_natives.erase(0x1111);
+ }
+ 
++void raiseTestError(NativeContext*) { RaiseException(0xE0010013, 0, 0, nullptr); }
++
++// Uses only local arithmetic and a controlled application exception. No title image.
++void callStatusTests() {
++    expect(nativeLastCallStatus() == VHCallStatus::NoResult, "no prior call");
++    nativeInit(1);
++    expect(nativeCall()[0] == 0 && nativeLastCallStatus() == VHCallStatus::OutsideScript,
++           "outside-script refusal keeps legacy zero");
++    Script script{};
++    g_tickThread = GetCurrentThreadId();
++    g_current = &script;
++    nativeInit(1);
++    expect(nativeLastCallStatus() == VHCallStatus::NoResult, "new call invalidates old status");
++    expect(nativeCall()[0] == 0 && nativeLastCallStatus() == VHCallStatus::Unavailable,
++           "unknown operation keeps legacy zero");
++    g_natives[1] = reinterpret_cast<void*>(&fakeNative);
++    nativeInit(1);
++    nativePush64(UINT64_MAX);
++    expect(nativeCall()[0] == 0 && nativeLastCallStatus() == VHCallStatus::Returned,
++           "successful arithmetic zero");
++    g_natives[1] = reinterpret_cast<void*>(&raiseTestError);
++    nativeInit(1);
++    expect(nativeCall()[0] == 0 && nativeLastCallStatus() == VHCallStatus::Faulted,
++           "controlled failure keeps legacy zero");
++    g_natives.erase(1);
++    g_current = nullptr;
++    g_tickThread = 0;
++}
+ }  // namespace
+ 
+ int wmain(int argc, wchar_t** argv) {
++    if (argc == 2 && wcscmp(argv[1], L"--call-status") == 0) {
++        callStatusTests();
++        return g_failed ? 1 : 0;
++    }
+     parserTests();
+     tracerTests();
+     if (argc >= 2) {

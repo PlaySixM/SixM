@@ -1,0 +1,4 @@
+# Who may wear the uniform: character names (a real server would ask its job resource).
+officers = ["Alice"]
+entitlement = "police"
+preset = "police_patrol"

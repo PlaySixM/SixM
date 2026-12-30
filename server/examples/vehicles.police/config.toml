@@ -1,0 +1,5 @@
+# Who may drive patrol cars: character names (a real server would ask its job resource).
+officers = ["Alice"]
+entitlement = "police"      # a model tag in the vehicle catalogue
+model = "patrol.ganado"     # a restricted catalogue model with that tag
+spawn_distance_m = 4.0

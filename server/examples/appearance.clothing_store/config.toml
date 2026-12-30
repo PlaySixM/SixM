@@ -1,0 +1,5 @@
+currency = "USD"
+account_kind = "cash"
+price_scale = 100        # catalogue prices are whole units; the economy counts cents
+slots = ["top", "legs", "shoes", "hat", "glasses", "watch", "jewellery", "bag"]
+banned_tags = ["uniform"] # server-specific restriction: never sold here, whatever the catalogue says

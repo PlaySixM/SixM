@@ -1,0 +1,53 @@
+# online.city: the City page (main.lua). docs/SIXM_ONLINE.md "City page".
+
+enabled = true
+currency = "USD"
+homes_page = "homes"          # the page of homes sold by the city (online.property); "" leaves the row out
+street_page = "underworld"    # the page of the street jobs (online.underworld); "" leaves the row out
+
+# Money sent from one player's bank to another's. Dollars. The receiver must be in the game.
+[send]
+enabled = true
+min = 1
+max = 50000                # in one go
+sent_daily = 100000        # an account sends at most this per UTC day ...
+received_daily = 200000    # ... and receives at most this
+new_player_rank = 5        # below this rank (where ranks count) an account sends at most new_player_daily a day:
+new_player_daily = 5000    # a second account's welcome money is not worth fetching
+
+# Three goals a UTC day, one from each line, the same for everyone. count = what is counted:
+#   fares (taxi), parcels, runs, clean_runs (courier), missions. Only things one player can do alone.
+[goals]
+enabled = true
+reward = 750               # dollars each, in cash
+all_reward = 1500          # and once when all three are done
+lines = [
+  [{count = "fares", need = 3, title = "Finish 3 taxi fares"}, {count = "fares", need = 5, title = "Finish 5 taxi fares"}],
+  [{count = "runs", need = 1, title = "Finish a courier run"}, {count = "parcels", need = 8, title = "Deliver 8 parcels"},
+   {count = "clean_runs", need = 1, title = "Finish a courier run, all on time"}],
+  [{count = "missions", need = 1, title = "Finish a mission"}, {count = "missions", need = 2, title = "Finish 2 missions"}],
+]
+
+# The game's cash machines: press E at one opens the bank. Model names from the game's files (map props; no positions are
+# known, the player's game finds the nearest). At most 40. Not seen working in the game yet; /city bank does the same.
+[atm]
+models = []
+
+# What else pays: shown under Jobs. The places are the ones of online.missions and online.races.
+[[jobs]]
+title = "Package Sweep"
+text = "Mission, 1 to 4 players"
+pay = "$3,000 to $6,000"
+at = {x = -94.1, y = -124.8, z = 2.0}
+
+[[jobs]]
+title = "Hold the Docks"
+text = "Mission, 2 to 6 players"
+pay = "$7,500"
+at = {x = -400.8, y = -307.9, z = 2.3}
+
+[[jobs]]
+title = "Races"
+text = "SixM Menu, Online, Races"
+pay = "$1,500 to $7,000"
+at = {x = -447.8, y = -498.0, z = 2.7}

@@ -1,0 +1,25 @@
+# sandbox.freeroam (C016/C017). Everything is off until the operator turns it on here, grants this
+# resource its permissions in gameplay.toml [grants], adds the commands to [player_commands] allowed and,
+# to tell launchers, lists the same names under [mods] gameplay.
+
+# Who may use the actions: "nobody" (default), "allowlist" (the account ids below) or "everyone".
+access = "nobody"
+accounts = []
+
+# Which actions exist on this server (the C017 capability names):
+#   health_restoration   heal: health back to its maximum
+#   armour_restoration   armour: armour to armour_value
+#   invincibility        god on|off: every hit is undone; a lethal hit brings the character straight back
+#   health_regeneration  regen on|off: health_per_tick every regen_interval_ms while alive
+#   currency_grant       cash: grants cash_amount, at most up to cash_cap in the character's cash
+actions = []
+
+heal_cooldown_s = 20
+armour_value = 100
+armour_cooldown_s = 20
+health_per_tick = 5
+regen_interval_ms = 2000
+currency = "USD"
+cash_amount = 1000        # whole units
+cash_cap = 10000          # whole units: no grant while the character's cash is at or above this
+cash_cooldown_s = 300

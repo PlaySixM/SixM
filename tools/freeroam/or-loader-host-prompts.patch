@@ -1,0 +1,21 @@
+diff --git a/crates/tools/or-loader/src/win/mod.rs b/crates/tools/or-loader/src/win/mod.rs
+index c1cb860..5d0c66b 100644
+--- a/crates/tools/or-loader/src/win/mod.rs
++++ b/crates/tools/or-loader/src/win/mod.rs
+@@ -146,7 +146,15 @@ fn wait_and_patch() {
+             });
+         }
+     }
+-    hooks.push(scaleform::install(base));
++    // SixM build: SixM serves no Scaleform movies (mods/*/stream/), and the URLBuilder slot this hook takes is the one
++    // VODKA and LarpCity point at their button prompts (PC key caps, PlayStation symbols). They place their hook only
++    // while the slot still holds the game's own BuildURL, so with this hook in place every prompt stayed an Xbox one.
++    let _ = scaleform::install;
++    hooks.push(HookStatus {
++        name: "scaleform_url".to_owned(),
++        active: false,
++        detail: "left to the host's button prompts (SixM build)".to_owned(),
++    });
+     // SixM build: the game's archive signature check stays on. SixM ships only patched copies, whose signed
+     // tables are byte-identical to the game's, and loose files, so no archive needs the check turned off.
+     hooks.push(HookStatus {

@@ -1,0 +1,23 @@
+{
+  "methods": {
+    "arcade.core.state": {"permission": "app.call:arcade.core.state"},
+    "arcade.core.games": {"permission": "app.call:arcade.core.games", "params": {"type": "object", "additionalProperties": false, "properties": {"page": {"type": "integer", "minimum": 1, "maximum": 50}}}},
+    "arcade.core.quick": {"permission": "app.call:arcade.core.quick"},
+    "arcade.core.pick": {"permission": "app.call:arcade.core.pick", "params": {"type": "object", "additionalProperties": false, "properties": {"game": {"type": "string", "minLength": 1, "maxLength": 24}}, "required": ["game"]}},
+    "arcade.core.tour": {"permission": "app.call:arcade.core.tour"},
+    "arcade.core.create": {"permission": "app.call:arcade.core.create", "params": {"type": "object", "additionalProperties": false, "properties": {"game": {"type": "string", "minLength": 1, "maxLength": 24}, "tour": {"type": "boolean"}, "rounds": {"type": "integer", "minimum": 0, "maximum": 5}, "max": {"type": "integer", "minimum": 2, "maximum": 16}, "ai": {"type": "boolean"}, "level": {"type": "string", "minLength": 4, "maxLength": 6}}}},
+    "arcade.core.settings": {"permission": "app.call:arcade.core.settings", "params": {"type": "object", "additionalProperties": false, "properties": {"game": {"type": "string", "minLength": 1, "maxLength": 24}, "tour": {"type": "boolean"}, "rounds": {"type": "integer", "minimum": 0, "maximum": 5}, "max": {"type": "integer", "minimum": 2, "maximum": 16}, "ai": {"type": "boolean"}, "level": {"type": "string", "minLength": 4, "maxLength": 6}}}},
+    "arcade.core.join": {"permission": "app.call:arcade.core.join", "params": {"type": "object", "additionalProperties": false, "properties": {"room": {"type": "integer", "minimum": 1, "maximum": 2147483647}, "code": {"type": "string", "minLength": 1, "maxLength": 8}}}},
+    "arcade.core.start": {"permission": "app.call:arcade.core.start"},
+    "arcade.core.ready": {"permission": "app.call:arcade.core.ready", "params": {"type": "object", "additionalProperties": false, "properties": {"on": {"type": "boolean"}}, "required": ["on"]}},
+    "arcade.core.vote": {"permission": "app.call:arcade.core.vote", "params": {"type": "object", "additionalProperties": false, "properties": {"game": {"type": "string", "minLength": 1, "maxLength": 24}}, "required": ["game"]}},
+    "arcade.core.leave": {"permission": "app.call:arcade.core.leave"},
+    "arcade.core.rejoin": {"permission": "app.call:arcade.core.rejoin"},
+    "arcade.core.players": {"permission": "app.call:arcade.core.players"},
+    "arcade.core.party_invite": {"permission": "app.call:arcade.core.party_invite", "params": {"type": "object", "additionalProperties": false, "properties": {"pid": {"type": "integer", "minimum": 1, "maximum": 2147483647}}, "required": ["pid"]}},
+    "arcade.core.party_answer": {"permission": "app.call:arcade.core.party_answer", "params": {"type": "object", "additionalProperties": false, "properties": {"from": {"type": "integer", "minimum": 1, "maximum": 2147483647}, "yes": {"type": "boolean"}}, "required": ["from", "yes"]}},
+    "arcade.core.party_kick": {"permission": "app.call:arcade.core.party_kick", "params": {"type": "object", "additionalProperties": false, "properties": {"pid": {"type": "integer", "minimum": 1, "maximum": 2147483647}}, "required": ["pid"]}},
+    "arcade.core.party_leave": {"permission": "app.call:arcade.core.party_leave"},
+    "arcade.core.stats": {"permission": "app.call:arcade.core.stats"}
+  }
+}

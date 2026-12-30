@@ -1,0 +1,11 @@
+[resource]
+id = "online.pool"
+name = "SixM Online pool"
+version = "1.1.2"
+description = "8-ball for two players at the game's own pool tables: server-run turns and rules, every shot shown to the players and to everyone nearby, a small reward paid once per match by online.activities."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sessions.read", "instances.read", "world.read", "store", "sixm.ui.send", "commands.register", "ui.methods", "timers"]
+
+[dependencies]
+"online.activities" = "^1.5"

@@ -1,0 +1,6 @@
+/* The Homes page's own rules: what a home has. Everything else is menu.css (one look with City and Street). */
+.row.next { margin-top: 0.6rem; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 1rem; padding: 0.4rem 0.8rem 0.5rem; font-size: 0.95rem; background: var(--ink); }
+.facts span { color: var(--text-2); }
+.facts b { text-align: right; }
+html.keys, html.keys * { cursor: none !important; }

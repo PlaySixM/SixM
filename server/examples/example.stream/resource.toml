@@ -1,0 +1,18 @@
+[resource]
+id = "example.stream"
+name = "Server content (reference)"
+version = "1.0.0"
+description = "Sends players a sound, a texture dictionary and a new prop (docs/developers/STREAM_CONTENT.md). Copy to resources/, turn [stream] on and grant it in gameplay.toml."
+scripts = ["main.lua"]
+permissions = ["sixm.sound", "commands.register", "world.read"]
+
+# gameplay.toml:
+#   [stream]
+#   enabled = true
+#   [grants]
+#   "example.stream" = ["sixm.sound", "commands.register", "world.read"]
+#   [player_commands]
+#   allowed = ["horn"]
+
+[client]
+stream = "stream"

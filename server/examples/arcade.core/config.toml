@@ -1,0 +1,68 @@
+# arcade.core: the SixM Arcade. How a minigame is written: docs/developers/ARCADE.md.
+
+# Which games are offered, in the order of the menu. A game is a file in games/; one of your own is one more file and its name here.
+games = ["trapdoor", "callout", "paint", "quiz", "glass", "ringout", "beam", "gaps", "skyline", "tide", "tilt", "hotcase", "crown", "lastspace", "derby", "carfloor", "ladder", "clash", "laststand", "outbreak",
+         "freeze", "minefield", "shuffle", "flagrun", "traps", "trails", "sixty", "swap", "pickup", "pindown"]
+
+solo_s = 12           # a lobby or a vote with one person in it starts this long after they came
+lobby_s = 20          # the same with two or more, counted from the first one; at most 10 s more for somebody who came at the last moment
+ready_s = 3           # everybody ready, or every place taken by people: it starts this soon
+results_s = 12        # how long the places are shown
+tour_games = 5        # games in a Tour
+choices = 4           # games in a vote
+idle_matches = 2      # who does not move for this many matches is put back into the world
+welcome_s = 3         # the menu opens by itself this long after somebody stands in the world (0: never)
+back_s = 120          # how long a match keeps the place of somebody who lost the connection; nobody else gets it until then
+
+# AI players take the empty places, so that nobody has to wait for others. Their names end in " (AI)", they never count as players of
+# the server, and a person who comes takes the place of one.
+[ai]
+enabled = true
+most_per_match = 7
+most_in_all = 48      # on the whole server at one time; no more than [arena] max_ai in gameplay.toml
+level = "auto"        # easy, normal, hard, or auto: mixed, and easier or better ones by how it goes for the people in the match
+
+[queue]
+max_matches = 12      # at one time, 1 to 64, no more than [arena] max_arenas; whoever comes then waits in a line, first come first served
+
+# How many a game takes, people and AI players together, and how many AI players fill it up to. Each game has its own numbers; other
+# ones go here, `all` is for every game that has no line of its own:
+# [limits]
+# all = {max = 12, fill = 8}
+# derby = {max = 6, fill = 4}
+
+# Where the stages hang, in the world: over the sea, above everything. Every match has its own private world, so they never meet.
+[origin]
+x = -1200.0
+y = -1600.0
+z = 420.0
+heading = 0.0
+
+[look]
+time = "16:00"
+weather = "clear"
+
+# Weapons: the game's own names (hashed as the game does) or hashes ("0x5875B5DC"). `say` is the word on the screen.
+[weapons]
+pistol = {name = "weaponspec_pistol_polymer_default", ammo = 250, say = "Pistol"}
+heavypistol = {name = "weaponspec_pistol_fiftycal_default", ammo = 120, say = "Heavy pistol"}
+revolver = {name = "weaponspec_revolver_magnum_default", ammo = 90, say = "Revolver"}
+smg = {name = "weaponspec_smg_compact_default", ammo = 400, say = "Submachine gun"}
+microsmg = {name = "weaponspec_smg_micro_default", ammo = 400, say = "Small submachine gun"}
+shotgun = {name = "weaponspec_shotgun_pumpaction_default", ammo = 90, say = "Shotgun"}
+doubleshot = {name = "weaponspec_shotgun_double_default", ammo = 60, say = "Double barrel"}
+rifle = {name = "weaponspec_autorifle_carbine_default", ammo = 400, say = "Rifle"}
+marksman = {name = "weaponspec_tacrifle_marksman_default", ammo = 120, say = "Marksman rifle"}
+sniper = {name = "weaponspec_sniper_service_default", ammo = 60, say = "Sniper rifle"}
+knife = {name = "weaponspec_melee_knife_combat", ammo = 0, say = "Knife"}
+machete = {name = "weaponspec_melee_machete_default", ammo = 0, say = "Machete"}
+bat = {name = "weaponspec_melee_bat_default", ammo = 0, say = "Bat"}
+
+# Cars, all alike in one match.
+[cars]
+yard = ["blista2", "akane", "feroci"]        # Last Space, Swap Drive
+derby = ["dominatorclassic", "bison", "gauntlet4"]  # Scrapyard, Stay Above 60, Pin Down
+slabs = ["blista2", "akane", "sultan"]       # Car Trapdoor, Light Trails, Pickup Race
+
+# Other words for the ones in texts.lua, for a translation: the same tree.
+[texts]

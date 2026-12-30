@@ -1,0 +1,28 @@
+# Server management (MSix msix_server). Paths are relative to this file.
+[server]
+id = "sixm-a008-dev-server"
+name = "My test server"
+description = "A test server for one PC. Change these lines in server.toml."
+max_players = 32
+state_directory = "state"
+autostart_resources = true
+
+[network]
+address = "0.0.0.0"
+port = 30120
+
+[access]
+allowlist = false
+maintenance = false
+
+
+[shutdown]
+grace_seconds = 3
+restart_warnings = [60, 10]
+
+[logging]
+level = "info"
+directory = "logs"
+
+[management_api]
+enabled = false

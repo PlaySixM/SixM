@@ -1,0 +1,12 @@
+[resource]
+id = "online.jobs.courier"
+name = "SixM Online courier job"
+version = "1.1.2"
+description = "Parcels in your own car, van or bike: load at a depot, stop at each address. The server judges every trip from its own poses and pays each parcel once through online.activities, capped by the hour and the day."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sessions.read", "instances.read", "world.read", "vehicles.read", "store", "sixm.ui.send", "commands.register", "timers", "sixm.npcs", "sixm.interact"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"
+"online.activities" = "^1.4"   # each parcel is a one-player activity: its ledger pays it once

@@ -1,0 +1,17 @@
+[resource]
+id = "online.property"
+name = "SixM Online homes for sale"
+version = "1.4.1"
+description = "The Homes page: listings, your homes and each home's page; buy, sell back, set as home and a GPS route, paid in cash, then from the bank, from the server's economy. online.homes keeps who owns what and the doors."
+scripts = ["main.lua"]
+config = "config.toml"
+# economy.admin: the price is taken from the buyer's cash and a sale is paid back (msix.economy.take / grant). On an
+# official realm online.progression refuses any resource holding it unless its currency_resources lists it.
+permissions = ["economy.read", "economy.admin", "sessions.read", "store", "sixm.ui.send", "ui.methods", "ui.events", "commands.register", "timers", "sixm.interact"]
+
+[dependencies]
+"online.homes" = "^1.8"
+
+# The Homes page (opened with chat /homes) and the notices drawn over the game (purchases, arrivals, the garage).
+[client]
+ui = ["ui/homes", "ui/homes-hud"]

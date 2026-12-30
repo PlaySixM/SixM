@@ -1,0 +1,416 @@
+{
+  "schema_version": 1,
+  "scope": "SixM server resource API additions, Assignment 013",
+  "functions": {
+    "msix.world.player_pose": {
+      "availability": "gameplay-enabled dedicated server",
+      "permission": "world.read",
+      "arguments": [
+        {
+          "type": "table",
+          "required": {
+            "session": "nonempty string"
+          }
+        }
+      ],
+      "returns": {
+        "active": {
+          "entity": "uint64 decimal string",
+          "world": "uint64 decimal string; 0 means unconfigured",
+          "generation": "uint64 decimal string (server epoch)",
+          "tick": "uint64 decimal string",
+          "speed_mps": "number (last completed server tick XYZ displacement per second)",
+          "moving": "boolean (speed_mps > 0)",
+          "x": "number (server metres)",
+          "y": "number (server metres)",
+          "z": "number (server metres)",
+          "heading": "number (clockwise degrees from +Y)"
+        },
+        "inactive": "nil"
+      },
+      "errors": [
+        "invalid argument",
+        "permission denied"
+      ],
+      "side_effects": []
+    },
+    "msix.players.allowed": {
+      "availability": "gameplay-enabled dedicated server, SixM 0.2.38",
+      "permission": "sixm.players.permissions",
+      "arguments": [
+        {
+          "type": "table",
+          "required": {
+            "session": "nonempty string",
+            "permission": "1-64 of [a-z0-9._-], starting with a letter; no wildcards"
+          }
+        }
+      ],
+      "returns": {
+        "known session": "boolean: the identity's server roles hold the permission (operator roles sixm-<role> and server.toml [[roles]] included)",
+        "unknown session": "false"
+      },
+      "errors": [
+        "invalid argument",
+        "permission denied"
+      ],
+      "side_effects": []
+    },
+    "msix.players.perks": {
+      "availability": "gameplay-enabled dedicated server, SixM after 0.2.48",
+      "permission": "sixm.players.perks",
+      "arguments": [
+        {
+          "type": "table",
+          "required": {
+            "session": "nonempty string"
+          }
+        }
+      ],
+      "returns": {
+        "named by the account service": "{holder = integer Unix seconds, badge = boolean}",
+        "everyone else, and servers that are not the network's own": "{}",
+        "unknown session": "nil"
+      },
+      "errors": [
+        "invalid argument",
+        "permission denied"
+      ],
+      "side_effects": []
+    },
+    "msix.world.visible_players": {
+      "availability": "gameplay-enabled dedicated server",
+      "permission": "world.read",
+      "arguments": [
+        {
+          "type": "table",
+          "required": {
+            "session": "nonempty string"
+          }
+        }
+      ],
+      "returns": {
+        "active": {
+          "type": "array",
+          "excludes": "viewer and inactive connections",
+          "items": {
+            "session": "decimal string",
+            "player": "decimal string",
+            "entity": "decimal string",
+            "visibility_generation": "decimal string",
+            "x": "server metres",
+            "y": "server metres",
+            "z": "server metres",
+            "heading": "degrees clockwise from +Y",
+            "speed_mps": "last completed server tick"
+          }
+        },
+        "inactive": "nil"
+      },
+      "errors": [
+        "invalid argument",
+        "permission denied"
+      ],
+      "side_effects": []
+    }
+  },
+  "character_attributes": {
+    "scope": "persistent server character; native effects unverified",
+    "health": {
+      "type": "integer",
+      "min": 0,
+      "max": 100,
+      "initial": 100
+    },
+    "armor": {
+      "type": "integer",
+      "min": 0,
+      "max": 100,
+      "initial": 0
+    },
+    "rp": {
+      "type": "integer",
+      "min": 0,
+      "max": 100000000,
+      "initial": 0,
+      "owner": "online.progression (SixM Online RP)"
+    },
+    "read": {
+      "function": "msix.characters.attributes",
+      "arguments": [
+        "character_id"
+      ],
+      "permission": "characters.read",
+      "returns": "attribute table"
+    },
+    "set": {
+      "function": "msix.characters.set_attribute",
+      "arguments": [
+        "character_id",
+        "name",
+        "value"
+      ],
+      "permission": "characters.manage"
+    },
+    "add": {
+      "function": "msix.characters.add_attribute",
+      "arguments": [
+        "character_id",
+        "name",
+        "delta"
+      ],
+      "permission": "characters.manage",
+      "returns": "updated integer"
+    },
+    "hud": "hud.snapshot reads the session's active character"
+  },
+  "resource_events": {
+    "session.authenticated": {
+      "producer": "session coordinator",
+      "fields": [
+        "session",
+        "account_id",
+        "display_name",
+        "characters"
+      ],
+      "meaning": "account admitted to character selection"
+    },
+    "session.character_activated": {
+      "producer": "session coordinator",
+      "fields": [
+        "session",
+        "account_id",
+        "character_id",
+        "name",
+        "resumed"
+      ],
+      "meaning": "a character is active on this connection"
+    },
+    "session.character_deactivated": {
+      "producer": "session coordinator",
+      "fields": [
+        "session",
+        "character_id",
+        "reason"
+      ],
+      "meaning": "the character left active play"
+    },
+    "session.suspended": {
+      "producer": "session coordinator",
+      "fields": [
+        "session",
+        "character_id",
+        "until"
+      ],
+      "meaning": "lost connection retained for the configured grace period"
+    },
+    "session.closed": {
+      "producer": "session coordinator",
+      "fields": [
+        "session",
+        "account_id",
+        "reason"
+      ],
+      "meaning": "session closed"
+    },
+    "characters.ready": {
+      "producer": "gameplay.characters",
+      "fields": [
+        "session",
+        "character_id",
+        "name",
+        "visits",
+        "resumed"
+      ],
+      "meaning": "persistent character activated"
+    },
+    "gameplay.economy.transaction": {
+      "producer": "economy service",
+      "fields": [
+        "v",
+        "transaction_id",
+        "kind",
+        "currency",
+        "amount",
+        "from",
+        "to"
+      ],
+      "meaning": "money moved; from and to are {kind, id} and may be absent"
+    },
+    "gameplay.inventory.changed": {
+      "producer": "inventory service",
+      "fields": [
+        "v",
+        "container_id",
+        "owner",
+        "change",
+        "def_id",
+        "quantity"
+      ],
+      "meaning": "an item came, went, moved or was put on"
+    },
+    "gameplay.shop.purchased": {
+      "producer": "shop service",
+      "fields": [
+        "v",
+        "shop_id",
+        "character_id",
+        "def_id",
+        "quantity",
+        "total",
+        "currency",
+        "transaction_id"
+      ],
+      "meaning": "something was bought in a shop"
+    },
+    "gameplay.character.created": {
+      "producer": "character service",
+      "fields": [
+        "v",
+        "character_id",
+        "account_id",
+        "name"
+      ],
+      "meaning": "a new character"
+    },
+    "gameplay.character.selected": {
+      "producer": "character service",
+      "fields": [
+        "v",
+        "character_id",
+        "account_id"
+      ],
+      "meaning": "a character was chosen"
+    },
+    "gameplay.character.retired": {
+      "producer": "character service",
+      "fields": [
+        "v",
+        "character_id",
+        "account_id"
+      ],
+      "meaning": "a character was given up"
+    },
+    "gameplay.character.appearance_changed": {
+      "producer": "character service",
+      "fields": [
+        "v",
+        "character_id"
+      ],
+      "meaning": "a character's look changed"
+    }
+  },
+  "runtime": {
+    "larp_live_read": [
+      "local player native position",
+      "local player heading",
+      "frame 7001 three-point alignment on one host",
+      "owned remote character model and moving pose readback; isolated ticket 1",
+      "visible owned peer, visible walking and running and checked delay recovery on one host"
+    ],
+    "verified_with_recorded_input": [
+      "relative XYZ movement from Larp observation through authoritative TCP replication"
+    ],
+    "verified_in_synthapp": [
+      "cancel remote reservation before spawn",
+      "retire a queued remote before frame submission",
+      "rebuild remote binding after host entity loss"
+    ],
+    "requires_live_qualification": [
+      "cross-host alignment, visual attribution, stable identity, save-load reconstruction and repeatable retirement",
+      "local gameplay observation fields including health, occupied vehicle and locomotion",
+      "health and damage",
+      "respawn",
+      "appearance application",
+      "vehicle lifecycle",
+      "stationary settling, outfit continuity and new overhead tag styling",
+      "remote jump playback, duck and sprint actions, identical clothing, physical combat and visible shared vehicle seats",
+      "sandboxed CEF composition, focus, cursor and input release in Larp"
+    ]
+  },
+  "server_capabilities_index": "msix-capabilities-c009.json",
+  "server_appearance_index": "msix-appearance-c011.json",
+  "character_appearance": "character-appearance.json",
+  "server_capabilities_index_c013": "msix-capabilities-c013.json",
+  "vehicles": "vehicles-api.json",
+  "runtime_world_presentation": {
+    "option": "--world-presentation 1",
+    "source": "authenticated server world.state revision",
+    "clock": "checked clock readback with correction for circular error above three seconds",
+    "density": "per-frame pedestrian and traffic multipliers 0..1, gameplay effect pending",
+    "evidence": "world-state.log",
+    "weather": {
+      "instant": [
+        "clear",
+        "rain"
+      ],
+      "qualification": "pending native readback and visual acceptance"
+    }
+  },
+  "peer_appearance": {
+    "event": "peer.appearance",
+    "audience": "interested viewer in the same instance",
+    "fields": {
+      "session": "decimal string",
+      "entity": "decimal string",
+      "generation": "decimal string",
+      "appearance": "validated schema-1 document"
+    },
+    "native_application": "unqualified"
+  },
+  "private_development": {
+    "resources": {
+      "gameplay.melee": {
+        "command": "strike <visible_entity>",
+        "permissions": [
+          "commands.register",
+          "world.read",
+          "vitals.read",
+          "vitals.manage",
+          "timers"
+        ],
+        "authority": "server range, facing, attacker/victim state, cooldown and fixed damage",
+        "returns": [
+          "strike landed",
+          "swing missed"
+        ],
+        "errors": [
+          "usage",
+          "swing unavailable"
+        ]
+      },
+      "gameplay.garage": {
+        "commands": [
+          "board <vehicle_id> <generation> <seat>",
+          "leavecar"
+        ],
+        "permissions": [
+          "vehicles.read",
+          "vehicles.manage",
+          "world.read",
+          "instances.read",
+          "commands.register"
+        ],
+        "native_vehicle": false
+      }
+    },
+    "events": {
+      "player.damaged": {
+        "audience": "victim",
+        "data": {
+          "cause": "string",
+          "source": "string",
+          "health_lost": "integer",
+          "armor_lost": "integer",
+          "killed": "boolean"
+        }
+      },
+      "vehicle.state": {
+        "generation": "decimal string",
+        "stream_interval_ms": "integer 33..1000",
+        "presentation": "logical transform, optional client interpolation"
+      }
+    },
+    "guide": "ADVANCED_GAMEPLAY.md"
+  }
+}

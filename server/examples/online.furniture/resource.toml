@@ -1,0 +1,17 @@
+[resource]
+id = "online.furniture"
+name = "SixM Online furniture"
+version = "1.2.0"
+description = "Furnish your home: the furniture editor (H inside your home, or chat /furnish), a catalogue of the game's furniture in 8 categories with variants, a layout per home saved by the server and shown to everyone inside, undo and redo, optional prices."
+scripts = ["main.lua"]
+config = "config.toml"
+# economy.admin: a priced piece is paid from cash when placed and paid back when removed (msix.economy.take / grant). On an
+# official realm online.progression refuses any resource holding it unless its currency_resources lists it.
+permissions = ["economy.read", "economy.admin", "sessions.read", "store", "sixm.ui.send", "ui.methods", "ui.events", "commands.register", "timers"]
+
+[dependencies]
+"online.homes" = "^1.6"
+
+# The furniture editor (H inside your home, chat /furnish): drawn over the game, which shows through it.
+[client]
+ui = ["ui/furniture"]

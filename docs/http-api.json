@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "scope": "SixM server resource API: outbound HTTP from Lua resources to operator-allowed backends (docs/HTTP_API.md)",
+  "availability": "gameplay-enabled SixM dedicated server (SIXM_WITH_GAMEPLAY), Windows and Linux; any MSix scripting 0.2",
+  "permission": "http.request (requested in resource.toml, granted in gameplay.toml [grants]); every msix.http function needs it",
+  "configuration": {
+    "file": "gameplay.toml",
+    "http": {
+      "allow": "list of URL prefixes or {url = ..., private = true}; applies to every resource granted http.request; default empty (nothing reachable)",
+      "allow_on_official_realm": "boolean, default false: an official realm ([online] realm = \"official\") refuses every request unless true",
+      "timeout_ms": "integer 100-120000, default 10000, at most max_timeout_ms",
+      "max_timeout_ms": "integer 1000-120000, default 30000",
+      "max_in_flight": "integer 1-64, default 4, per resource",
+      "requests_per_second": "number 0.01-1000, default 10, per resource",
+      "request_burst": "number 1-10000, default 20",
+      "max_request_bytes": "integer 0-786432, default 262144",
+      "max_response_bytes": "integer 1024-786432, default 524288",
+      "max_redirects": "integer 0-5, default 3",
+      "workers": "integer 1-32, default 4; threads start on the first request",
+      "ca_file": "PEM file of extra trusted CA certificates, relative to gameplay.toml; the system roots stay trusted",
+      "unknown_keys": "refused at startup"
+    },
+    "http.resources.\"<resource id>\"": {
+      "allow": "more entries for that resource only",
+      "headers": "table name -> \"value\" | {env = \"NAME\"} | {file = \"path\"}; added to every request of that resource, replace the script's header of the same name, never visible to Lua or logged; a missing variable or file stops the server at startup"
+    },
+    "allow_entry": {
+      "forms": ["\"https://host[:port]\" (every path)", "\"https://host[:port]/prefix/\" (paths below)", "\"https://host[:port]/path\" (the path and below it, not /pathX)"],
+      "match": "scheme, host and port exactly; path by prefix; no query in an entry",
+      "plain_http": "only for localhost, a loopback or private IP literal, or a host name with private = true; every resolved address must then be non-public",
+      "private": "true lets the host name resolve to loopback or private addresses (RFC 1918, 100.64/10, fc00::/7); localhost and non-public IP literals are private by naming them",
+      "link_local_and_metadata": "reachable only through an entry that is that exact IP literal",
+      "never": "unspecified, multicast, broadcast, documentation and other reserved addresses"
+    }
+  },
+  "functions": {
+    "msix.http.request": {
+      "arguments": [{
+        "type": "table",
+        "required": {"url": "string: https://host[:port]/path?query (http:// for named private targets); at most 2048 bytes, ASCII, no user info, fragment, dot segments or encoded / \\ NUL in the path"},
+        "optional": {
+          "method": "GET (default) | HEAD | POST | PUT | PATCH | DELETE | OPTIONS, any case",
+          "headers": "table name -> string or integer: at most 32, 16 KiB together, no CR/LF/NUL; not Host, Content-Length, Transfer-Encoding, Connection, Keep-Alive, Upgrade, TE, Trailer, Expect, Proxy-*",
+          "body": "string, at most max_request_bytes; not with GET or HEAD",
+          "json": "table, sent as JSON with Content-Type: application/json (unless given); not with body",
+          "timeout_ms": "integer 100 to max_timeout_ms; default timeout_ms; covers lookup, connection, TLS, redirects and the whole response",
+          "max_redirects": "integer 0 to [http] max_redirects"
+        }
+      }],
+      "returns": "integer: the request id",
+      "errors": {
+        "not_allowed:": "the URL is not covered by [http] allow or [http.resources.\"<id>\"] allow",
+        "closed:": "official realm without allow_on_official_realm",
+        "busy:": "max_in_flight requests of this resource are running, or 1024 in all",
+        "rate_limited:": "over requests_per_second / request_burst",
+        "too_large:": "the body is over max_request_bytes",
+        "invalid": "msix.http.request: <what>: unknown option, invalid url, method, header, body and json together, a body with GET/HEAD, timeout_ms or max_redirects out of range",
+        "permission": "<name> requires permission 'http.request'"
+      }
+    },
+    "msix.http.result": {
+      "arguments": [{"type": "integer", "meaning": "a request id of this resource"}],
+      "returns": "the response table, or nil when it has not arrived, was collected, belongs to another resource or expired (60 s)"
+    },
+    "msix.http.poll": {
+      "arguments": [],
+      "returns": "array of this resource's responses that have arrived, oldest first; they are collected"
+    },
+    "msix.http.cancel": {
+      "arguments": [{"type": "integer", "meaning": "a request id of this resource"}],
+      "returns": "true when the request was pending or its response was waiting; the response is never delivered"
+    },
+    "msix.http.allowed": {
+      "arguments": [{"type": "string", "meaning": "URL"}],
+      "returns": "boolean: the URL parses and this resource's allow list covers it (false on a closed official realm)"
+    }
+  },
+  "events": {
+    "http.response": {
+      "source": "host (check info.source == \"host\": resources may emit an event with the same name)",
+      "payload": {"id": "integer: the request id", "resource": "string: the resource that made the request"},
+      "notes": "sent to every resource listening; only the named resource can collect the response with msix.http.result(id)"
+    }
+  },
+  "response": {
+    "id": "integer",
+    "ok": "boolean: 2xx and no code",
+    "status": "integer: HTTP status, 0 when no response arrived",
+    "headers": "table: lower-case name -> value; repeated headers joined with \", \" (set-cookie with \"\\n\")",
+    "body": "string (any bytes), at most max_response_bytes",
+    "json": "the parsed body when Content-Type contains json, it parses and it is at most 256 KiB; absent otherwise",
+    "code": "only on failure: blocked | dns | connect | tls | timeout | too_large | redirect_blocked | protocol | cancelled",
+    "error": "only on failure: a sentence for logs",
+    "url": "string: the URL that answered, after redirects",
+    "redirects": "integer",
+    "duration_ms": "integer"
+  },
+  "delivery": {
+    "thread": "requests run on worker threads; responses are handed to Lua on the server tick",
+    "kept": "60 s and at most 256 waiting responses per resource",
+    "restart": "a resource that stops or restarts receives nothing for requests made before"
+  },
+  "security": {
+    "ssrf": "resolve, check every address against the entry, connect only to a checked address (no second lookup); IPv4-mapped, NAT64 and 6to4 judged by the embedded IPv4 address; no proxy",
+    "tls": "always verified: system roots plus ca_file, host name or IP address, TLS 1.2 or later",
+    "redirects": "only to URLs the same allow list covers; never https -> http; Authorization, Cookie and server-added headers dropped when the origin changes; 303 (and 301/302 after POST) become GET without body",
+    "logs": "failures as http_request_failed {resource, method, target (origin and path, no query), code, error, ms}, at most 1 per second per resource; secrets never logged"
+  },
+  "testing": {
+    "s:http(prefix, handler)": "routes requests to handler(request {id, url, method, headers, body, json}) -> {status, body, json, headers} or {code, error}; unrouted URLs raise not_allowed:",
+    "s:http_flush()": "delivers responses now; s:advance(ms) also does",
+    "s:http_requests()": "the requests made, in order"
+  }
+}

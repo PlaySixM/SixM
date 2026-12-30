@@ -1,0 +1,27 @@
+{
+ "name": "preset: Three rooms", "w": 12, "h": 10, "doc": { "v": 1, "base": "raised", "outside": "siding", "roof": "slate", "details": { "rail": "turned", "steps": true, "door": "solid", "window": "frame", "pitch": "low", "eaves": "narrow" }, "levels": [
+   { "walls": [
+     [ 2, 3, 2, 8 ],
+     [ 2, 3, 10, 3 ],
+     [ 2, 8, 10, 8 ],
+     [ 6, 3, 6, 8 ],
+     [ 6, 6, 10, 6 ],
+     [ 10, 3, 10, 8 ] ], "openings": [
+     { "x": 2, "y": 5, "d": "v", "k": "window.double", "flip": 0 },
+     { "x": 3, "y": 3, "d": "h", "k": "door.front", "flip": 0 },
+     { "x": 3, "y": 8, "d": "h", "k": "window.picture", "flip": 0 },
+     { "x": 5, "y": 3, "d": "h", "k": "window.double", "flip": 0 },
+     { "x": 6, "y": 4, "d": "v", "k": "door.single", "flip": 0 },
+     { "x": 6, "y": 6, "d": "v", "k": "door.single", "flip": 0 },
+     { "x": 7, "y": 3, "d": "h", "k": "window.double", "flip": 0 },
+     { "x": 8, "y": 8, "d": "h", "k": "window.small", "flip": 0 },
+     { "x": 9, "y": 3, "d": "h", "k": "window.double", "flip": 0 },
+     { "x": 10, "y": 4, "d": "v", "k": "window.double", "flip": 0 } ], "closets": [], "porch": [], "stairs": [], "rooms": [
+     { "x": 6, "y": 3, "walls": "sage", "floor": "carpet" },
+     { "x": 6, "y": 6, "walls": "metro", "floor": "whitetile" } ] } ], "outside_items": [] },
+ "text": "{\"v\":1,\"base\":\"raised\",\"outside\":\"siding\",\"roof\":\"slate\",\"details\":{\"rail\":\"turned\",\"steps\":true,\"door\":\"solid\",\"window\":\"frame\",\"pitch\":\"low\",\"eaves\":\"narrow\"},\"levels\":[{\"walls\":[[2,3,2,8],[2,3,10,3],[2,8,10,8],[6,3,6,8],[6,6,10,6],[10,3,10,8]],\"openings\":[{\"x\":2,\"y\":5,\"d\":\"v\",\"k\":\"window.double\",\"flip\":0},{\"x\":3,\"y\":3,\"d\":\"h\",\"k\":\"door.front\",\"flip\":0},{\"x\":3,\"y\":8,\"d\":\"h\",\"k\":\"window.picture\",\"flip\":0},{\"x\":5,\"y\":3,\"d\":\"h\",\"k\":\"window.double\",\"flip\":0},{\"x\":6,\"y\":4,\"d\":\"v\",\"k\":\"door.single\",\"flip\":0},{\"x\":6,\"y\":6,\"d\":\"v\",\"k\":\"door.single\",\"flip\":0},{\"x\":7,\"y\":3,\"d\":\"h\",\"k\":\"window.double\",\"flip\":0},{\"x\":8,\"y\":8,\"d\":\"h\",\"k\":\"window.small\",\"flip\":0},{\"x\":9,\"y\":3,\"d\":\"h\",\"k\":\"window.double\",\"flip\":0},{\"x\":10,\"y\":4,\"d\":\"v\",\"k\":\"window.double\",\"flip\":0}],\"closets\":[],\"porch\":[],\"stairs\":[],\"rooms\":[{\"x\":6,\"y\":3,\"walls\":\"sage\",\"floor\":\"carpet\"},{\"x\":6,\"y\":6,\"walls\":\"metro\",\"floor\":\"whitetile\"}]}],\"outside_items\":[]}", "pieces": 467, "rooms": [
+  [
+   { "x": 2, "y": 3, "cells": 20 },
+   { "x": 6, "y": 3, "cells": 12 },
+   { "x": 6, "y": 6, "cells": 8 } ] ], "issues": []
+}

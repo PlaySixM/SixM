@@ -1,0 +1,8 @@
+[resource]
+id = "gameplay.melee"
+name = "Server melee rules"
+version = "1.0.0"
+scripts = ["main.lua"]
+permissions = ["commands.register", "world.read", "vitals.read", "vitals.manage", "timers"]
+[dependencies]
+"gameplay.characters" = "^2.0"

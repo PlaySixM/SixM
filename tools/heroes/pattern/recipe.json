@@ -1,0 +1,7 @@
+{
+  "about": "Our own layer maps for the game's race suit. Not wired to the launcher yet: docs/developers/HERO_LOOKS.md.",
+  "maps": [
+    {"image": "men.png", "drawable": "fullbodysport_mr1_000_slim_ws00_full", "pack": "data/ttdb/peds/ttdb_peds_2_3.ttpf", "key": "32B5584AEABB31FE", "index": 1293, "size": [1024, 512], "format": "BC4", "colour_space": "linear"},
+    {"image": "women.png", "drawable": "fullbodysport_fr1_000_slim_ws00_full", "pack": "data/ttdb/peds/ttdb_peds_3_3.ttpf", "key": "29D1100421734E33", "index": 1063, "size": [1024, 512], "format": "BC7", "colour_space": "linear"}
+  ]
+}

@@ -1,0 +1,10 @@
+[resource]
+id = "appearance.wardrobe"
+name = "Wardrobe (example)"
+version = "1.0.0"
+description = "Save, list, wear and delete named outfits."
+scripts = ["main.lua"]
+permissions = ["appearance.read", "appearance.manage", "characters.read", "characters.manage", "commands.register"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

@@ -1,0 +1,247 @@
+# online.social: name tags and emotes of SixM Online (docs/SIXM_ONLINE.md, "Name tags and emotes").
+
+# Name tags: every player's game draws the display name above the other players it sees (never through walls: the game
+# reports an occluded body and the tag goes). Each player can hide them on their own game (F8 > Online > Emotes & Name
+# Tags > Show Name Tags). false: no name tags on this server.
+nametags = true
+nametag_distance = 50       # metres (5-100); the tag fades over its last 8 m
+
+# Player blips: every other player of your session (same instance) on your map, minimap and compass, wherever they
+# are. false: no player blips. Needs instances.read granted to online.social (without it none are sent).
+player_blips = true
+player_blips_ms = 1000      # how often positions are checked (250-10000)
+player_blip_step_m = 2      # a blip moves when its player moved this far (0.5-100)
+
+# Emotes: a player asks (F8 > Online > Emotes & Name Tags, or the player command "emote <id>"), this server checks the
+# rules below and plays it on that player for everyone within emote_radius metres, and for players who come near later.
+emote_radius = 60           # metres
+emote_cooldown_ms = 1500    # between two requests of one player
+emote_burst = 6             # at most this many requests of one player ...
+emote_window_s = 30         # ... within this many seconds
+max_speed_mps = 1.0         # refused while the player moves faster than this (walking is about 1.5): stand still to emote
+walk_off_m = 1.5            # an emote ends for everyone once its player is this far from where it started
+max_duration_s = 600        # no emote plays longer than this, even one that runs "until stopped"
+
+# The emotes. id: what players ask for (1-23 of a-z, 0-9, _; the SixM Menu offers dance, dance_techno, dance_rock,
+# dance_latin, smoke, drink, cheer and arms_crossed). scenarios: the game's own scenario hashes (8 hex digits), one
+# chosen in turn per play so everyone sees the same one. They come from the game's scenario infos (Kerosene's
+# catalogue, src/animations_data.inc: the name in the comment); a hash that does not play in game is replaced here,
+# without a new client. duration_s: 0 plays until the player stops it or walks off. enter: play the scenario's intro.
+# puff (smoking): a looped particle effect of the game's "core" asset, started at the head every every_ms for
+# length_ms. drunk (drinking): only the player who drinks: _SET_PED_DRUNKNESS level (0-1) for ms, an optional camera
+# shake (SHAKE_GAMEPLAY_CAM name) and a warm haze. prop: only for a scenario without a prop of its own: model_key (16 hex
+# digits, the game's 64-bit key), bone (GET_PED_BONE_INDEX tag), offset and rotation.
+
+[[emotes]]
+id = "dance"
+label = "Dance"
+scenarios = ["2D4B22B4", "A9227024", "24B4D1A8"]  # Stand Dance Hiphop Med / High #1 / Low (Female, Male)
+duration_s = 0
+
+[[emotes]]
+id = "dance_techno"
+label = "Dance (Techno)"
+scenarios = ["7785B0CE", "AF92DD46", "431C74E2"]  # Stand Dance Techno Med / High #1 / Low (Female, Male)
+duration_s = 0
+
+[[emotes]]
+id = "dance_rock"
+label = "Dance (Rock)"
+scenarios = ["6BDDE801", "7801796B", "34958448"]  # Stand Dance Rock Med / High / Low (Female, Male)
+duration_s = 0
+
+[[emotes]]
+id = "dance_latin"
+label = "Dance (Latin)"
+scenarios = ["562CB17D", "77B9DB1C"]              # Stand Dance Latin Med / Low (Female, Male)
+duration_s = 0
+
+[[emotes]]
+id = "smoke"
+label = "Smoke"
+scenarios = ["53C5566F"]                          # stand_smoke: the cigarette comes with it
+# The extra puff is for when the scenario shows no smoke of its own (activities research probe P7); if it does, remove
+# this line. The effect name is a "core" effect seen loaded in game (Kerosene research), at a small scale.
+duration_s = 0
+enter = true
+puff = {asset = "core", fx = "ent_amb_smoke_factory_generic", scale = 0.05, every_ms = 6000, length_ms = 600, offset = [0.0, 0.18, 0.68]}
+
+[[emotes]]
+id = "drink"
+label = "Drink"
+scenarios = ["68AA60CB"]                          # stand_drink: the bottle comes with it
+duration_s = 0
+enter = true
+drunk = {level = 0.5, ms = 90000, shake = "DRUNK_SHAKE", shake_amplitude = 1.5}
+
+[[emotes]]
+id = "cheer"
+label = "Cheer"
+scenarios = ["739EC644"]                          # stand_cheer
+duration_s = 10
+
+[[emotes]]
+id = "arms_crossed"
+label = "Arms Crossed"
+scenarios = ["03F4C5C7", "240964F6"]              # Arms Crossed #1 / stand_armscrossed
+duration_s = 0
+
+# More of the game's own animations, for /emote <id> and for other resources (docs/developers/ANIMATIONS.md). What a
+# character holds (phone, broom, camera) comes with the scenario. "men": the game made it for men only. players = false
+# on an emote keeps it for resources. The menu's own list (F8) stays the eight above.
+
+[[emotes]]
+id = "phone"
+label = "Phone"
+scenarios = ["924F0761"]  # stand_cellphone
+enter = true
+
+[[emotes]]
+id = "selfie"
+label = "Selfie"
+scenarios = ["966B6182"]  # Stand Cellphone Camera Selfie
+enter = true
+
+[[emotes]]
+id = "photo"
+label = "Take a Photo"
+scenarios = ["7A36875A"]  # Stand Camera Take Photo (men)
+enter = true
+
+[[emotes]]
+id = "tablet"
+label = "Tablet"
+scenarios = ["671519D0"]  # Stand Tablet (men)
+enter = true
+
+[[emotes]]
+id = "notebook"
+label = "Write in a Notebook"
+scenarios = ["34609DAC"]  # Write Notebook
+enter = true
+
+[[emotes]]
+id = "clipboard"
+label = "Clipboard"
+scenarios = ["D5BA327D"]  # Stand Clipboard Inventory (men)
+enter = true
+
+[[emotes]]
+id = "map"
+label = "Check a Map"
+scenarios = ["E7FE060B"]  # Check Map
+enter = true
+
+[[emotes]]
+id = "read"
+label = "Read"
+scenarios = ["45252D74"]  # Read Magazine
+enter = true
+
+[[emotes]]
+id = "eat"
+label = "Eat"
+scenarios = ["A399EA23"]  # Eat Handheld Food Sandwich
+enter = true
+
+[[emotes]]
+id = "wait"
+label = "Wait"
+scenarios = ["27800188"]  # Wait
+enter = true
+
+[[emotes]]
+id = "guard"
+label = "Stand Guard"
+scenarios = ["797321EB"]  # Police Guard
+enter = true
+
+[[emotes]]
+id = "binoculars"
+label = "Binoculars"
+scenarios = ["9DFF1839"]  # Binoculars (men)
+enter = true
+
+[[emotes]]
+id = "exhausted"
+label = "Out of Breath"
+scenarios = ["CFC20DF1"]  # Exhausted
+enter = true
+
+[[emotes]]
+id = "inspect"
+label = "Inspect"
+scenarios = ["A1784D18"]  # Stand Inspect
+enter = true
+
+[[emotes]]
+id = "sit"
+label = "Sit on the Ground"
+scenarios = ["A1D77BBF"]  # Ground #1
+enter = true
+
+[[emotes]]
+id = "yoga"
+label = "Yoga"
+scenarios = ["EF7C9ECA"]  # Sit Ground Yoga
+enter = true
+
+[[emotes]]
+id = "sleep"
+label = "Sleep"
+scenarios = ["CCB80502"]  # Ground Facedown Sleep
+enter = true
+
+[[emotes]]
+id = "lean"
+label = "Lean Back"
+scenarios = ["C5B2C76A"]  # Wall Back: stand with your back to a wall
+enter = true
+
+[[emotes]]
+id = "fish"
+label = "Fish"
+scenarios = ["9BD450A8"]  # Fishing (men)
+enter = true
+
+[[emotes]]
+id = "mop"
+label = "Mop"
+scenarios = ["2BAB131E"]  # Stand Mop Floor Bucket Work #1 (men)
+enter = true
+
+[[emotes]]
+id = "sweep"
+label = "Sweep"
+scenarios = ["359B2A4B"]  # Stand Sweep with Straw Broom (men)
+enter = true
+
+[[emotes]]
+id = "leaf_blower"
+label = "Leaf Blower"
+scenarios = ["91CDDBB7"]  # Stand Leaf Blower (men)
+enter = true
+
+[[emotes]]
+id = "rake"
+label = "Rake"
+scenarios = ["37B14947"]  # Stand Rake (men)
+enter = true
+
+[[emotes]]
+id = "weld"
+label = "Weld"
+scenarios = ["E4166A86"]  # Stand Weld Counter (men)
+enter = true
+
+[[emotes]]
+id = "hammer"
+label = "Hammer"
+scenarios = ["9315BEAD"]  # Stand Hammer Wall (men)
+enter = true
+
+[[emotes]]
+id = "drill"
+label = "Drill"
+scenarios = ["4EDF0519"]  # Stand Drill Wall (men)
+enter = true

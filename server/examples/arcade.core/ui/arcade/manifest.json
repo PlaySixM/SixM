@@ -1,0 +1,8 @@
+{
+  "id": "arcade",
+  "version": "1.0.0",
+  "title": "SixM Arcade",
+  "entry": "index.html",
+  "permissions": ["app.call:arcade.core.*", "app.events:arcade.core.*", "ui.focus"],
+  "sixm": { "kind": "fullscreen", "hotkey": "F3", "z": 6 }
+}

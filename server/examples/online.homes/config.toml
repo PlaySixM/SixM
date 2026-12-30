@@ -1,0 +1,309 @@
+# SixM Online apartments (online.homes). docs/SIXM_ONLINE.md "Apartments and personal vehicle".
+
+# Where a character starts when its player has not chosen: true = its apartment's door (decision 2026-12-15; with
+# [combat] respawn_home_first it also comes back there after a death, except in a race or mission), false = the server
+# spawn (the marina slots on the official server). Only Start at Home on or off (F8 > Online > Apartments, or
+# home-spawn on|off) overrides it for that character.
+home_spawn_default = true
+
+# An apartment's inside is offered only once its interior's inside point was stood on in game (measured = true in
+# [[interiors]] below, or recorded with "/home survey <interior> inside"). This flag, true, offers the unmeasured
+# candidates too: for a test server while confirming them (docs/SIXM_ONLINE.md "Confirming an interior"). Surveyors can
+# also try any interior with "/home survey <id> go" (or home-try) without it.
+try_unmeasured_interiors = false
+
+invite_ttl_s = 300    # an invitation (Invite Player, Let In) lasts this long
+knock_ttl_s = 120     # a doorbell waits this long for the owner
+knock_radius_m = 8    # Ring Doorbell works this close to an apartment's door
+max_invites = 16      # open invitations per owner
+viewing_s = 180       # a look inside a home another player has for sale (online.property's market) lasts this long
+viewing_wait_s = 600  # ... and the same player can look at the same home again after this
+
+# Who may survey (account ids or display names), like online.pool's surveyors: "/home survey ..." in the chat, and the
+# older home-measure, home-try and home-check. Points they record are kept in the server's store (survey:<id>) and win
+# over this file until it has them; each is logged as the line to put here ("homes survey").
+surveyors = []
+
+# Homes with a price are lived in only once bought (online.property sells them: chat /homes). These resources may sell,
+# buy back and set homes, and take owners in through a garage (export allow list).
+property_resources = ["online.property", "online.garage"]
+# The resources that may ask which home a character is inside and its interior's zone (export room_of): the furniture
+# editor bounds every piece to the zone and shows the layout to everyone inside.
+furniture_resources = ["online.furniture"]
+garage_radius_m = 5   # a personal vehicle this close to its home's garage point is parked and its owner goes inside
+# An apartment's street door and its interior's inside point at most this far apart on the map (metres, flat): further,
+# the door is not that building's and the apartment is not entered (start-up log MISMATCH); surveys that would break it
+# are refused. The farthest real pair is the Y Hotel's south door, 46 m from the suite on the hotel's upper floor.
+max_door_m = 60
+
+# ---- Interiors ---------------------------------------------------------------------------------------------------------
+# The catalogue of apartment insides. An apartment names one with interior = "<id>"; several apartments may share one
+# (every owner has a private instance, home:<owner character>, so they never meet inside: GTA Online's model).
+#   id        the catalogue id (/home survey <id> go|inside)
+#   name      the game's interior (vi-data interiors.json): the game checks it finds this interior at `inside` before it
+#             moves anyone. The game reports interiors by the low 32 bits of murmur64 of the name (in game 2026-12-16),
+#             which the client computes from this name; `hash = "0x..."` instead names the hash itself.
+#   building  the map building the interior is placed in (the game's map data: its MLO placement; "" = not known). An
+#             apartment whose `building` differs is never entered through this interior (an inside that belongs to
+#             another building than the door: 2026-12-18), nor is one whose door is further than max_door_m.
+#   tier      shown with the apartment; label: a readable name
+#   inside    where Enter Apartment puts the character (the ped's position: 1 m above the floor; the game probes the floor
+#             under it and stands the player 1 m above what it finds), and where the Exit Apartment prompt shows.
+#             heading: degrees clockwise from north (the server's frame), the way the player faces on arrival.
+#   wardrobe  optional
+#   entity_sets  optional, at most 16: the interior's entity sets (vi-data writes them "hash_XXXXXXXX"; "0x..." or a name
+#             also work) the game turns on before placing the player. Leave it empty unless the furniture is missing.
+#   measured  true only once a surveyor stood at `inside` in game and the door worked
+#   zone_radius_m / zone_below_m / zone_above_m: how far from `inside` the server still counts as inside. A player counts
+#             as gone in only after arriving within 2.5 m of `inside` (through the door), and as gone out on leaving the
+#             zone or standing at the apartment's street door.
+#   source    where the points come from (shown by /home survey and in the start-up log)
+#
+# The four main interior candidates are the game's own safehouses: the story's hub definitions (the storyhubs script, decompiled
+# 2026-12-16) give, for each safehouse, a standing point on either
+# side of its front door at ped height (the door's own position 1.0 m lower), the headings through it, a point
+# further inside and the registered door. `inside` is the standing point behind the front door, facing in.
+# Y Hotel and Starlet Motel have verified standing points. Keep unverified interiors off for players.
+[[interiors]]
+id = "y-hotel-suite"        # nb15b_hot_1_f1a: the Y Hotel's suite floor (corridors, elevator, a two-bedroom unit:
+tier = "Starter"            # unit lobby, bed 1 and 2, two bathrooms), Washington Beach; the story's hub there
+label = "Y Hotel Suite"
+name = "nb15b_hot_1_f1a_bespoke"
+building = "nb15b_hot_1"        # the map building it is placed in (map data: f1a origin 1969.52, 1584.58, 24.78)
+hash = "0x10BDB692"           # what the game itself reports at the inside point (in game 2026-12-16: interior 43009 ready, origin 1985.86, 1588.48, 15.54)
+# 0x10BDB692 is murmur64-low of nb15b_hot_1_e2 (the Y Hotel's elevator, placed at that origin in the map data), not of
+# f1a (0x57E10E2F); both are the Y Hotel's own interiors (building nb15b_hot_1), so the hash pins the right building.
+inside = {x = 2001.27, y = 1589.80, z = 25.78, heading = 9.4}  # behind the unit's door (2000.51, 1586.44, 24.78)
+zone_radius_m = 12
+zone_below_m = 2.5
+zone_above_m = 3
+measured = true              # entered and left in game 2026-12-16 (Banner door, 0.2.42 test build)
+source = "the game: storyhubs safehouse (Y Hotel unit), standing point behind the front door"
+
+[[interiors]]
+id = "vc-heights-apartment" # nm16_apt_1: VC Heights Apts, Bayside (one interior: foyer, stairs, elevator, floors 1-2 and
+tier = "Apartment"          # the apartment's lounge, bedroom and bathroom); the story's hub 0x33D5374F
+label = "VC Heights Apartment"
+name = "nm16_apt_1_gfa_bespoke"
+building = "nm16_apt_1"         # map data: origin -475.00, 1232.06, 11.10
+inside = {x = -473.15, y = 1233.93, z = 8.10, heading = 47.0}  # behind the apartment's door (-474.70, 1231.45, 7.09)
+zone_radius_m = 12
+zone_below_m = 2.5
+zone_above_m = 3
+measured = false
+source = "the game: storyhubs safehouse 0x33D5374F, standing point on the hub's inside of its front door"
+
+# The other side of the same door (the hub's outside standing point), in case the check above lands on the landing
+# instead of in the apartment: "/home survey vc-heights-landing go". No apartment uses it.
+[[interiors]]
+id = "vc-heights-landing"
+tier = "Apartment"
+label = "VC Heights (other side of the door)"
+name = "nm16_apt_1_gfa_bespoke"
+building = "nm16_apt_1"
+inside = {x = -477.39, y = 1229.69, z = 8.10, heading = -133.5}
+zone_radius_m = 12
+zone_below_m = 2.5
+zone_above_m = 3
+measured = false
+source = "the game: storyhubs safehouse 0x33D5374F, standing point on the hub's outside of its front door"
+
+[[interiors]]
+id = "starlet-motel-room"   # lo_int101_mot_1_gfe: a Starlet Motel room (motel room + bathroom), Gellhorn; the story's
+tier = "Motel"              # hub 0x25DAB739 (the motel of the story's opening: motelwakeup, motelmontage)
+label = "Starlet Motel Room"
+name = "lo_int101_mot_1_gfe_bespoke"
+hash = "0xD2E79F22"          # VODKA 0.8.1 room 0x23337FB1, tested 2026-12-20
+building = "lo_int101_mot_1"    # map data: origin -5367.11, 3481.77, 65.80
+inside = {x = -5365.46, y = 3481.83, z = 66.83, heading = -144.4}  # in the room behind its door (-5363.80, 3483.73, 65.80)
+zone_radius_m = 8
+zone_below_m = 2
+zone_above_m = 3
+measured = true              # grounded and stable inside and on the walkway, 2026-12-20
+source = "the game: storyhubs safehouse 0x25DAB739, standing point in the room behind its door"
+
+[[interiors]]
+id = "key-lento-house"      # ky35_hse_1: the story's house in Key Lento (room_house, room_toilet; 51 entity sets the
+tier = "House"              # story's safehousemovefurniture switches); the story's hub 0x4FDF20E8
+label = "Key Lento House"
+name = "ky35_hse_1_gfa_bespoke"
+building = "ky35_hse_1"         # map data: origin -2350.43, -5530.54, 5.98
+inside = {x = -2350.02, y = -5532.41, z = 7.04, heading = 0.0}  # behind the front door (-2350.04, -5536.63, 6.01)
+zone_radius_m = 9
+zone_below_m = 2.5
+zone_above_m = 4
+measured = false
+source = "the game: storyhubs safehouse 0x4FDF20E8, standing point behind the front door (story scripts query the interior here)"
+
+# Candidates no offered apartment uses yet (their street doors are not measured).
+[[interiors]]
+id = "little-cuba-flat"     # ss27_con_1: living room, bedroom, bathroom (6 x 7.35 m) on an upper floor in Little Cuba
+tier = "Apartment"
+label = "Little Cuba Flat"
+name = "ss27_con_1_gfa_bespoke"
+building = "ss27_con_1"         # map data: origin -1161.56, -216.58, 5.08; a two-storey block of flats (int_con_1 below and beside it), not Montana Verde (ss27_apt_2, 49 m east)
+inside = {x = -1160.33, y = -216.25, z = 6.08, heading = 0.0}  # pause-map floor plan centre, its floor 5.08 + 1.0
+zone_radius_m = 8
+zone_below_m = 2
+zone_above_m = 3
+measured = false
+source = "map data: the pause map's floor plan (never stood on)"
+
+[[interiors]]
+id = "sky-residence"        # int_hse_14: nine rooms high in a Downtown tower; the story's safehousetaxiflashback reads
+tier = "Condo"              # the interior at (-691.0, -120.2, 99.5), the pause map draws its floor at 98.7
+label = "Downtown Tower Residence"
+name = "int_hse_14_gfa_bespoke"
+building = ""                   # unknown: placed at 100 m (map data origin -689.97, -121.53) above no building the data names; dn20_rfa_1 below it is 45 m tall
+inside = {x = -691.0, y = -120.2, z = 99.7, heading = 0.0}
+# If the rooms are bare, try its sets (vi-data): ["hash_6A067574", "hash_054EB369", "hash_A9815C6A", "hash_8406913D", "hash_0C3F9809"]
+entity_sets = []
+zone_radius_m = 15
+zone_below_m = 3
+zone_above_m = 4
+measured = false
+source = "the game: a story script's interior point (may need the story's map group)"
+
+[[interiors]]
+id = "pegassi-penthouse"    # bk04_apt_1: the Pegassi Residences penthouse (two floors, ~184 and ~189 m up); the story's
+tier = "Penthouse"          # hub 0xE8E19F36 (billionaire): its points need the story's map groups (billionairepenthouse)
+label = "Pegassi Residences Penthouse"
+name = "bk04_apt_1_f1b_bespoke"
+building = "bk04_apt_1"         # map data: origin 0.47, -943.63, 183.33; the tower whose ground-floor lobby is bk04_foy_1
+inside = {x = -1.17, y = -937.43, z = 184.36, heading = 0.0}
+measured = false
+source = "the game: storyhubs hub 0xE8E19F36 point (may need the story's map groups)"
+
+# Dropped after the in-game check of 2026-12-16: hotel-room
+# (int_hot_1 at -543.31, -537.02, 73.3: the game's interior there is the Rico Huxley tower's roof dn33_rfa_1_rta, no
+# floor at that height) and sky-flat (int_con_4 at 250 m: no interior there within 15 s).
+
+# ---- Apartments ----------------------------------------------------------------------------------------------------------
+# The entrance is where a character appears and where its map blip sits (frame 7001 is the game's own coordinates);
+# heading in degrees clockwise from north. area: the game's own neighbourhood (vi-data map_regions.json). tier: shown in
+# the SixM Menu's Apartments list. price: whole dollars; 0 is free (everyone's). A priced apartment is bought on the
+# Homes page (online.property, chat /homes) before anyone lives there; a character that already lives in one when its
+# price is set keeps it (owned, kept = true).
+# starter = false keeps an apartment out of the random first home (players can still choose it).
+# exterior_spawn = false: the street door is not known well enough to start anyone there; the apartment cannot be chosen.
+# parking (optional, none measured yet): where the personal vehicle is delivered when the character starts at home.
+# garage (optional, none measured yet; "/home survey <id> garage"): where the owner drives its personal vehicle in.
+#   Within 25 m of the entrance (the game loads the inside from the street door).
+# interior: the [[interiors]] id of its inside (an apartment's own [homes.interior] table, with the same keys, also works).
+# building: the map building its street door opens into; it must be its interior's `building` (and the door within
+#   max_door_m of the inside point), or the apartment is not entered (a door of one building into another's interior).
+# offered = false: never offered (no way in that belongs to this building); not_offered: why, for the start-up log.
+#
+# 0.2.43 audit (2026-12-18: an apartment's inside must be in the building whose door you use): the Rico Huxley and Banner doors led into the Y Hotel suite,
+# 3.4 km away. The suite stays; both apartments' doors and blips moved to the Y Hotel's own doors (the game's map data:
+# the lobby nb15b_hot_1_gfa's street doors). The ids stay (saved homes, furniture, the phone's slots). Montana Verde's
+# flat (ss27_con_1) is in the block of flats beside Montana Verde: its door moved there. Bam1 Condos has no apartment
+# interior in its building and the tower residence's building is not known: not offered.
+# VC Heights, Starlet Motel and Key Lento House: the game's own safehouses, the street point from the same hub
+# definitions (not stood on yet; check list in docs/SIXM_ONLINE.md).
+
+[[homes]]
+id = "rico-huxley"           # was the Rico Huxley Hotels door (Downtown), 3.4 km from the suite
+name = "Y Hotel"
+area = "Washington Beach, Vice Beach"
+tier = "Starter"
+price = 0
+building = "nb15b_hot_1"
+# On the pavement 3.3 m in front of the lobby's south doors (two double doors prop_am_door_com_23a at y 1572.08, floor
+# 3.60, x 1958.05-1962.76; the game's own Y Hotel label point 1960.39, 1571.35 is between them), facing them (the game
+# moves a doorstep it finds on the road towards the wall it faces: home_door.hpp snapOffRoad).
+entrance = {x = 1960.39, y = 1568.80, z = 4.60, heading = 0.0}
+entrance_source = "the game's map data: the Y Hotel lobby's south street doors (not stood on yet)"
+interior = "y-hotel-suite"
+
+[[homes]]
+id = "banner-hotel"          # was the Banner Hotel & Spa door (Downtown), 3.4 km from the suite
+name = "Y Hotel East Doors"
+area = "Washington Beach, Vice Beach"
+tier = "Starter"
+price = 0
+building = "nb15b_hot_1"
+# 1.5 m in front of the lobby's east doors (prop_am_door_com_19a pair at x 1996.79, y 1579.89-1582.09, floor 3.60),
+# facing them; under the suite's own floor.
+entrance = {x = 1998.29, y = 1580.99, z = 4.60, heading = -90.0}
+entrance_source = "the game's map data: the Y Hotel lobby's east doors (not stood on yet)"
+interior = "y-hotel-suite"
+
+[[homes]]
+id = "vc-heights"
+name = "VC Heights Apts"
+area = "Bayside, Vice City"
+tier = "Apartment"
+price = 45000
+starter = false
+# The hub's street point at the building's south corner, 1.8 m outside its floor plan, facing away from the building.
+entrance = {x = -482.75, y = 1222.26, z = 3.81, heading = -160.4}
+entrance_source = "the game: storyhubs safehouse 0x33D5374F street point"
+building = "nm16_apt_1"
+interior = "vc-heights-apartment"
+
+[[homes]]
+id = "starlet-motel"
+name = "Starlet Motel"
+area = "Gellhorn"
+tier = "Motel"
+price = 8500
+starter = false
+# The hub's standing point outside the room's door on the motel walkway, facing away from the door.
+entrance = {x = -5361.60, y = 3484.75, z = 66.83, heading = 57.3}
+entrance_source = "the game: storyhubs safehouse 0x25DAB739, outside the room's door"
+building = "lo_int101_mot_1"
+interior = "starlet-motel-room"
+
+[[homes]]
+id = "key-lento-house"
+name = "Key Lento House"
+area = "Key Lento"
+tier = "House"
+price = 135000
+starter = false
+# On the porch 1.8 m in front of the front door, between the hub's two outside standing points, facing away from it.
+entrance = {x = -2350.05, y = -5538.45, z = 7.04, heading = 180.0}
+entrance_source = "the game: storyhubs safehouse 0x4FDF20E8, the porch in front of the door"
+building = "ky35_hse_1"
+interior = "key-lento-house"
+
+# Not offered until their street doors are measured ("/home survey <id> entrance" on the pavement at the door).
+[[homes]]
+id = "bam1-condos"
+name = "Bam1 Condos"
+area = "Downtown, Vice City"
+tier = "Condo"
+price = 210000
+building = "dn33b_rfa_2"
+exterior_spawn = false # The game's label point for Bam1 Condos; no doorstep measured.
+entrance = {x = -647.62, y = -553.8, z = 3.4, heading = 0.0}
+# Its interior was the Downtown tower residence (int_hse_14), 470 m away at 100 m up. Bam1's own building (dn33b_rfa_2)
+# holds only its lobby corridor, a lift shaft and a roof corridor, and the residence's own building is not known.
+offered = false
+not_offered = "no apartment interior in Bam1's building (dn33b_rfa_2: corridors and a lift shaft only)"
+
+[[homes]]
+id = "montana-verde"         # was the Montana Verde Apts lobby (ss27_apt_2), 49 m from the flat, in the next building
+name = "Little Cuba Flat"
+area = "Little Cuba, Vice City"
+tier = "Apartment"
+price = 32000
+building = "ss27_con_1"
+# 1.5 m in front of the ground-floor door (prop_am_door_res_07a at -1163.23, -219.60, floor 2.17) under the flat's own
+# door (the same door one floor up, 5.08), facing the block.
+exterior_spawn = false # From the map data; no doorstep measured yet.
+entrance = {x = -1164.69, y = -220.00, z = 3.17, heading = 75.0}
+interior = "little-cuba-flat"
+
+[[homes]]
+id = "pegassi-residences"
+name = "Pegassi Residences"
+area = "Tequesta Retreat, Vice City"
+tier = "Penthouse"
+price = 1250000
+starter = false
+building = "bk04_apt_1"     # the street doors of the tower's lobby (bk04_foy_1), 30 m below-west of the penthouse
+exterior_spawn = false # The tower's street doors from the map data (online.pool's candidate door); not stood on.
+entrance = {x = -29.08, y = -940.87, z = 3.70, heading = 108.0}
+interior = "pegassi-penthouse"

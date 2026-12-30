@@ -1,0 +1,19 @@
+[resource]
+id = "online.messages"
+name = "SixM Online messages"
+version = "1.0.0"
+description = "Texts from the server to a player: any resource sends one with a sender, up to three replies and a place; the reply comes back to that resource. Threads are kept, on their own page (chat /texts, or F8 > Server Pages)."
+authors = ["SixM"]
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sessions.read", "store", "sixm.ui.send", "ui.methods", "ui.events", "commands.register"]
+
+# gameplay.toml:
+#   [grants]
+#   "online.messages" = ["sessions.read", "store", "sixm.ui.send", "ui.methods", "ui.events", "commands.register"]
+#   [player_commands]
+#   allowed = [..., "texts"]
+# How another resource sends a text: docs/developers/MESSAGES.md.
+
+[client]
+ui = ["ui/messages"]

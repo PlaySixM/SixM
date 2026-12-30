@@ -1,0 +1,8 @@
+{
+  "id": "homes-hud",
+  "version": "1.1.0",
+  "title": "Home notices",
+  "entry": "index.html",
+  "permissions": ["app.events:online.property.*"],
+  "sixm": { "kind": "hud", "z": 3 }
+}

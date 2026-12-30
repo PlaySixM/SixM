@@ -1,0 +1,75 @@
+# online.property: the Homes page (docs/SIXM_ONLINE.md "Homes for sale"). Prices, doors, insides and garages are
+# online.homes' (its config.toml [[homes]]); this file adds what the page shows and the money rules.
+
+currency = "USD"
+payment = "cash_then_bank"   # a purchase takes cash first, then the rest from the bank; "cash": cash only
+resale_percent = 60     # selling a home back pays this share of what you paid for it (a home kept from before
+                        # purchases opened was paid $0, so selling it pays nothing)
+max_owned = 6           # homes with a price one character may own at once (free apartments do not count)
+cards_per_page = 6      # homes a page on the Homes page
+action_cooldown_ms = 2000   # per character, between two purchases or sales
+phone_garage_slots = 4      # the phone site's garage places a priced home adds: keep equal to online.garage slots_per_home
+
+# Homes players sell each other (market.lua; the page is online.city's Homes tab). The server creates no money here.
+[market]
+enabled = true
+fee_percent = 5            # of the price, paid by the seller and lost (a sink)
+min_price_percent = 60     # a price is at least this share of the home's own price (resale_percent: below it is a gift) ...
+max_price_percent = 200    # ... and at most this. What is above the home's own price counts as money sent (online.city [send])
+resell_wait_h = 24         # a home bought from a player can be sold to a player again after this; to the city at once
+listing_days = 14          # a home nobody bought leaves the market after this
+max_listings = 300         # on the whole server
+offer_radius_m = 10        # an offer goes to a player this close
+offer_s = 60               # ... who has this long to answer
+sell_walk_s = 600          # a seller who set a price has this long to walk up to a player
+
+# One entry per online.homes apartment the page lists (an apartment without one is listed with its tier as the type
+# and no description). type: the card's label and the type filter. image: a file of the page (ui/homes/img); SixM's
+# own drawings, not game captures. blurb: the home page's description, at most 280 characters.
+[[listings]]
+home = "rico-huxley"
+type = "Hotel suite"
+image = "img/hotel.svg"
+blurb = "A suite on the hotel's residential floor: two bedrooms, two bathrooms and a lobby that never closes. Free for every new arrival in Vice City."
+
+[[listings]]
+home = "banner-hotel"
+type = "Hotel suite"
+image = "img/hotel-banner.svg"
+blurb = "The same suite floor, in through the Y Hotel's east doors in Washington Beach, a short walk from the sand. Free to move in."
+
+[[listings]]
+home = "starlet-motel"
+type = "Motel room"
+image = "img/motel.svg"
+blurb = "A room off the upstairs walkway in Gellhorn. Cheap, quiet, and nobody at the desk asks questions."
+
+[[listings]]
+home = "montana-verde"
+type = "Apartment"
+image = "img/apartment-cuba.svg"
+blurb = "A compact flat over the street in Little Cuba: living room, bedroom and bathroom, two minutes from the cafes."
+
+[[listings]]
+home = "vc-heights"
+type = "Apartment"
+image = "img/apartment.svg"
+blurb = "A Bayside walk-up with its own stairwell from the foyer, a lounge over the street and a bedroom at the back."
+
+[[listings]]
+home = "key-lento-house"
+type = "House"
+image = "img/house.svg"
+blurb = "A single-storey house in the Keys with a porch, a long driveway and the water a block away. Room to park, room to breathe."
+
+[[listings]]
+home = "bam1-condos"
+type = "Condo"
+image = "img/condo.svg"
+blurb = "Nine rooms high above Downtown, with the whole city laid out under the windows."
+
+[[listings]]
+home = "pegassi-residences"
+type = "Penthouse"
+image = "img/penthouse.svg"
+blurb = "Two floors at the top of the tower: a gym, a sauna, an office, two suites and the best view in Tequesta Retreat."

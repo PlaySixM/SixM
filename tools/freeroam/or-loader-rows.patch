@@ -1,0 +1,575 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 78a01a3..8cf8b64 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3291,6 +3291,7 @@ version = "0.2.0"
+ dependencies = [
+  "serde",
+  "serde_json",
++ "sha2",
+  "tempfile",
+  "windows-sys 0.59.0",
+ ]
+diff --git a/crates/tools/or-loader/Cargo.toml b/crates/tools/or-loader/Cargo.toml
+index 614a1b2..8385101 100644
+--- a/crates/tools/or-loader/Cargo.toml
++++ b/crates/tools/or-loader/Cargo.toml
+@@ -19,6 +19,7 @@ crate-type = ["cdylib", "rlib"]
+ [dependencies]
+ serde = { workspace = true }
+ serde_json = { workspace = true }
++sha2 = { workspace = true }
+ 
+ [target.'cfg(windows)'.dependencies]
+ windows-sys = { workspace = true, features = [
+diff --git a/crates/tools/or-loader/src/core/vfs.rs b/crates/tools/or-loader/src/core/vfs.rs
+index d7a809b..6e84451 100644
+--- a/crates/tools/or-loader/src/core/vfs.rs
++++ b/crates/tools/or-loader/src/core/vfs.rs
+@@ -13,6 +13,39 @@ use super::order::{resolve_mods, DiscoveredMod, ModStatus, ResolvedOrder};
+ const MAX_WALK_DEPTH: usize = 32;
+ 
+ /// One of the three runtime overlay layers defined by the OpenRage Mod Standard.
++/// A row of a game archive that a mod replaces, as its file name says it ([`VfsIndex::rows`]).
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct RowFile {
++    /// `row:/...`, for [`VfsIndex::resolve_data`].
++    pub name: String,
++    /// The row's place in its archive.
++    pub index: u16,
++    /// Length and SHA-256 (lower-case hex) of the game's own row.
++    pub stock_len: u64,
++    pub stock_sha256: String,
++    /// SHA-256 of the file that replaces it.
++    pub sha256: String,
++}
++
++impl RowFile {
++    fn parse(key: &str) -> Option<Self> {
++        let file = key.strip_prefix("row/")?;
++        let parts: Vec<&str> = file.split_once('.')?.0.split('-').collect();
++        let [index, len, stock, ours] = parts[..] else {
++            return None;
++        };
++        let hex = |t: &str| t.len() == 64 && t.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase());
++        (hex(stock) && hex(ours)).then_some(())?;
++        Some(Self {
++            name: format!("row:/{file}"),
++            index: index.parse().ok()?,
++            stock_len: len.parse().ok()?,
++            stock_sha256: stock.to_owned(),
++            sha256: ours.to_owned(),
++        })
++    }
++}
++
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+ #[serde(rename_all = "snake_case")]
+ pub enum VfsLayer {
+@@ -259,6 +292,15 @@ impl VfsIndex {
+         }
+     }
+ 
++    /// The archive rows mods bring by content, `data/row/<index>-<length>-<sha256 of the game's row>-<sha256 of this
++    /// file>.<ext>`: everything that has to be right before the game's own row is replaced. A name that is not exactly
++    /// that is no row. SixM build.
++    pub fn rows(&self) -> Vec<RowFile> {
++        let mut out: Vec<RowFile> = self.data.keys().filter_map(|k| RowFile::parse(k)).collect();
++        out.sort_by(|a, b| a.name.cmp(&b.name));
++        out
++    }
++
+     /// Resolve a packfile path such as `common:/data/x.meta` against the `data/` layer.
+     pub fn resolve_data(&self, engine_path: &str) -> Option<&VfsTarget> {
+         let key = normalize_data_key(engine_path)?;
+diff --git a/crates/tools/or-loader/src/win/packfile.rs b/crates/tools/or-loader/src/win/packfile.rs
+index 77a8492..5b8f3d7 100644
+--- a/crates/tools/or-loader/src/win/packfile.rs
++++ b/crates/tools/or-loader/src/win/packfile.rs
+@@ -6,6 +6,9 @@ use std::ffi::{c_char, CStr};
+ use std::sync::atomic::{AtomicUsize, Ordering};
+ use std::sync::{Arc, Mutex};
+ 
++use crate::core::vfs::RowFile;
++
++use sha2::{Digest, Sha256};
+ use windows_sys::Win32::System::ProcessStatus::K32EnumProcessModules;
+ use windows_sys::Win32::System::Threading::GetCurrentProcess;
+ 
+@@ -121,6 +124,30 @@ const GET_FILE_SIZE: Slot = Slot {
+     mask: 0xC3FF,
+ };
+ 
++/// Open one row by its index in the archive (`OpenRow(this, index) -> stream`, vtable `+0x320`). SixM build.
++const OPEN_ROW: Slot = Slot {
++    at: 0x320,
++    rva: 0x9DF8D0,
++    signature: [
++        0x48, 0x83, 0xEC, 0x28, 0xE8, 0x00, 0x00, 0x00, 0x00, 0x48, 0x83, 0xF8, 0x01, 0x48, 0x19,
++        0xC9,
++    ],
++    mask: 0xFE1F,
++};
++
++/// Uncompressed length of one row by its index (`RowSize(this, index) -> u64`, vtable `+0x2E8`). SixM build.
++const ROW_SIZE: Slot = Slot {
++    at: 0x2E8,
++    rva: 0x1331670,
++    signature: [
++        0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x01, 0x89, 0xD6, 0x48, 0xBA, 0x4B, 0x1B,
++        0x2D,
++    ],
++    mask: 0xFFFF,
++};
++
++static ORIGINAL_OPEN_ROW: AtomicUsize = AtomicUsize::new(0);
++static ORIGINAL_ROW_SIZE: AtomicUsize = AtomicUsize::new(0);
+ static ORIGINAL_OPEN: AtomicUsize = AtomicUsize::new(0);
+ static ORIGINAL_READ: AtomicUsize = AtomicUsize::new(0);
+ static ORIGINAL_CLOSE: AtomicUsize = AtomicUsize::new(0);
+@@ -336,9 +363,55 @@ pub(crate) fn install(base: usize, vtable: usize, how: &str) -> Result<Vec<HookS
+         }
+     }
+ 
++    // Rows opened by index (metadata inside nested archives has no path): only when a mod brings such a row, and only
++    // with the arbitrary-length stream support above, both slots or none.
++    let rows = active_vfs().map(|v| v.rows()).unwrap_or_default();
++    if !rows.is_empty() {
++        let res = if sizes_res.is_ok() {
++            patch_rows(vtable)
++        } else {
++            Err("the stream size slots are not patched".to_owned())
++        };
++        log::line(&match &res {
++            Ok(()) => format!(
++                "oml: packfile OpenRow/RowSize (+0x320/+0x2E8) patched, {} row(s) to serve",
++                rows.len()
++            ),
++            Err(why) => format!("oml: rows by content are not served: {why}"),
++        });
++        statuses.push(HookStatus {
++            name: "packfile_rows".to_owned(),
++            active: res.is_ok(),
++            detail: res.err().unwrap_or_else(|| "OpenRow (+0x320), RowSize (+0x2E8)".to_owned()),
++        });
++    }
++
+     Ok(statuses)
+ }
+ 
++/// Patch the two row slots together: RowSize first, so no row is ever served whose length the game cannot learn.
++fn patch_rows(vtable: usize) -> Result<(), String> {
++    for slot in [&ROW_SIZE, &OPEN_ROW] {
++        let current = mem::read_usize(vtable.wrapping_add(slot.at)).unwrap_or(0);
++        if !mem::read_bytes(current, slot.signature.len()).is_some_and(|head| slot.opens_with(head))
++        {
++            return Err(format!("the slot at +{:#x} is not the known function", slot.at));
++        }
++    }
++    patch_slot(
++        &ROW_SIZE,
++        vtable,
++        our_row_size as *const () as usize,
++        &ORIGINAL_ROW_SIZE,
++    )?;
++    patch_slot(
++        &OPEN_ROW,
++        vtable,
++        our_open_row as *const () as usize,
++        &ORIGINAL_OPEN_ROW,
++    )
++}
++
+ fn patch_sizes(vtable: usize) -> Result<(), String> {
+     for slot in [&SIZE, &SIZE64, &SEEK, &SEEK32] {
+         let current = mem::read_usize(vtable.wrapping_add(slot.at)).unwrap_or(0);
+@@ -503,6 +576,195 @@ unsafe extern "system" fn our_get_file_size(
+     base_size
+ }
+ 
++/// A row being served: `(device, index)` to its length and stream, from its open to its close.
++struct OpenRow {
++    device: usize,
++    index: u32,
++    len: u64,
++    stream: usize,
++}
++static OPEN_ROWS: Mutex<Vec<OpenRow>> = Mutex::new(Vec::new());
++/// Entries in `OPEN_ROWS`: the size hook takes no lock while there is none (nearly always).
++static OPEN_ROW_COUNT: AtomicUsize = AtomicUsize::new(0);
++
++/// Everything `read` gives, up to `most` bytes; `None` when it reports more than was asked for.
++fn read_whole(most: usize, mut read: impl FnMut(&mut [u8]) -> usize) -> Option<Vec<u8>> {
++    let mut out = vec![0u8; most];
++    let mut at = 0;
++    while at < most {
++        let got = read(&mut out[at..]);
++        if got == 0 {
++            break;
++        }
++        if got > most - at {
++            return None;
++        }
++        at += got;
++    }
++    out.truncate(at);
++    Some(out)
++}
++
++/// Why the game's own row is served although a mod brings a file for it. One line in the log each.
++#[derive(Debug, PartialEq, Eq)]
++enum Refused {
++    Place { want: u16 },
++    Size { got: u64, want: u64 },
++    OwnFile(&'static str),
++    Unread,
++    Content(String),
++}
++
++impl std::fmt::Display for Refused {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        match self {
++            Self::Place { want } => write!(f, "it has the size of the file a mod replaces, but that one is row {want}"),
++            Self::Size { got, want } => write!(f, "it has {got} bytes, not {want}: another game build"),
++            Self::OwnFile(why) => write!(f, "the mod's file {why}"),
++            Self::Unread => write!(f, "it could not be read"),
++            Self::Content(sha) => write!(f, "its SHA-256 is {sha}: another game build"),
++        }
++    }
++}
++
++fn sha256_hex(bytes: &[u8]) -> String {
++    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
++}
++
++/// The file that replaces a row, or why it does not. The cheap checks come first: the game's row is read (`stock`) only
++/// when its place and size are right and the mod's file is whole. `None`: no mod names this row.
++fn replacement(
++    rows: &[RowFile],
++    index: u32,
++    size: u64,
++    load: impl Fn(&str) -> Option<(String, Vec<u8>)>,
++    stock: impl FnOnce() -> Option<Vec<u8>>,
++) -> Option<Result<(RowFile, String, Vec<u8>), Refused>> {
++    // The upper half of the number is the archive's own; every archive has a row 1, so a wrong size is said only
++    // when it is near: the same file in another game build.
++    let here = rows.iter().filter(|r| u32::from(r.index) == index & 0xFFFF);
++    let Some(row) = here.min_by_key(|r| r.stock_len.abs_diff(size)) else {
++        let moved = rows.iter().find(|r| r.stock_len == size)?;
++        return Some(Err(Refused::Place { want: moved.index }));
++    };
++    if row.stock_len != size {
++        return (row.stock_len.abs_diff(size) <= row.stock_len / 50)
++            .then_some(Err(Refused::Size { got: size, want: row.stock_len }));
++    }
++    Some((|| {
++        let (mod_id, bytes) = load(&row.name).ok_or(Refused::OwnFile("cannot be read"))?;
++        if sha256_hex(&bytes) != row.sha256 {
++            return Err(Refused::OwnFile("is damaged (its SHA-256 is not the one in its name)"));
++        }
++        let stock = stock().ok_or(Refused::Unread)?;
++        let digest = sha256_hex(&stock);
++        if stock.len() as u64 != size || digest != row.stock_sha256 {
++            return Err(Refused::Content(digest));
++        }
++        Ok((row.clone(), mod_id, bytes))
++    })())
++}
++
++static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
++
++type OpenRowFn = unsafe extern "system" fn(*mut core::ffi::c_void, u32) -> usize;
++type ReadFn =
++    unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut u8, u32) -> usize;
++type CloseFn = unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> usize;
++
++fn stream_is_open(stream: usize) -> bool {
++    stream != 0 && stream != usize::MAX
++}
++
++/// The game's own row, read whole over a stream of its own that is closed again before the game opens the row.
++unsafe fn read_stock_row(this: *mut core::ffi::c_void, index: u32, size: usize) -> Option<Vec<u8>> {
++    let (read, close) = (ORIGINAL_READ.load(Ordering::Acquire), ORIGINAL_CLOSE.load(Ordering::Acquire));
++    if read == 0 || close == 0 {
++        return None;
++    }
++    let open: OpenRowFn = unsafe { std::mem::transmute(ORIGINAL_OPEN_ROW.load(Ordering::Acquire)) };
++    let read: ReadFn = unsafe { std::mem::transmute(read) };
++    let close: CloseFn = unsafe { std::mem::transmute(close) };
++    let stream = unsafe { open(this, index) };
++    if !stream_is_open(stream) {
++        return None;
++    }
++    let whole = read_whole(size, |to| unsafe {
++        read(this, stream as *mut _, to.as_mut_ptr(), to.len() as u32)
++    });
++    unsafe { close(this, stream as *mut _) };
++    whole
++}
++
++/// A row is replaced only when its place, size and content are the ones the mod's file was made for and that file is
++/// whole. In every other case the game gets what its own function gives: a stream nothing has touched.
++unsafe extern "system" fn our_open_row(this: *mut core::ffi::c_void, index: u32) -> usize {
++    let open: OpenRowFn = unsafe { std::mem::transmute(ORIGINAL_OPEN_ROW.load(Ordering::Acquire)) };
++    let rows = active_vfs().map(|v| v.rows()).unwrap_or_default();
++    let choice = if rows.is_empty() {
++        None
++    } else {
++        let size = unsafe { original_row_size(this, index) };
++        replacement(&rows, index, size, resolve_loose_data, || unsafe {
++            read_stock_row(this, index, size as usize)
++        })
++    };
++    let stream = unsafe { open(this, index) };
++    match choice {
++        None => {}
++        Some(Err(why)) => {
++            // The game may open a row more than once: each reason is said once.
++            let line = format!("oml: row {} is the game's own, unchanged: {why}", index & 0xFFFF);
++            let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
++            if said.len() < 64 && !said.contains(&line) {
++                log::line(&line);
++                said.push(line);
++            }
++        }
++        Some(Ok(_)) if !stream_is_open(stream) => {}
++        Some(Ok((row, mod_id, bytes))) => {
++            log::line(&format!("SERVE {} (mod={mod_id}, {} bytes)", row.name, bytes.len()));
++            let mut open_rows = OPEN_ROWS.lock().unwrap_or_else(|e| e.into_inner());
++            open_rows.retain(|r| r.stream != stream);
++            open_rows.push(OpenRow {
++                device: this as usize,
++                index,
++                len: bytes.len() as u64,
++                stream,
++            });
++            OPEN_ROW_COUNT.store(open_rows.len(), Ordering::Release);
++            drop(open_rows);
++            remember(stream, row.name, bytes);
++        }
++    }
++    stream
++}
++
++unsafe fn original_row_size(this: *mut core::ffi::c_void, index: u32) -> u64 {
++    let original = ORIGINAL_ROW_SIZE.load(Ordering::Acquire);
++    let original: unsafe extern "system" fn(*mut core::ffi::c_void, u32) -> u64 =
++        unsafe { std::mem::transmute(original) };
++    unsafe { original(this, index) }
++}
++
++unsafe extern "system" fn our_row_size(this: *mut core::ffi::c_void, index: u32) -> u64 {
++    if OPEN_ROW_COUNT.load(Ordering::Acquire) != 0 {
++        let rows = OPEN_ROWS.lock().unwrap_or_else(|e| e.into_inner());
++        if let Some(row) = rows.iter().find(|r| r.device == this as usize && r.index == index) {
++            return row.len;
++        }
++    }
++    unsafe { original_row_size(this, index) }
++}
++
++fn close_row(stream: usize) {
++    if OPEN_ROW_COUNT.load(Ordering::Acquire) != 0 {
++        let mut rows = OPEN_ROWS.lock().unwrap_or_else(|e| e.into_inner());
++        rows.retain(|r| r.stream != stream);
++        OPEN_ROW_COUNT.store(rows.len(), Ordering::Release);
++    }
++}
++
+ fn seek_to(len: usize, at: usize, offset: i64, origin: u32) -> Option<usize> {
+     let from = match origin {
+         0 => 0,
+@@ -554,6 +816,7 @@ unsafe extern "system" fn our_close(
+     stream: *mut core::ffi::c_void,
+ ) -> usize {
+     forget(stream as usize);
++    close_row(stream as usize);
+     let original = ORIGINAL_CLOSE.load(Ordering::Acquire);
+     let original: unsafe extern "system" fn(
+         *mut core::ffi::c_void,
+@@ -589,6 +852,185 @@ fn forget(stream: usize) {
+ mod tests {
+     use super::*;
+ 
++    const STOCK: &[u8] = b"the game's own forty-byte row, plus some";
++    const MODDED: &[u8] = b"SixM's row, which is a good deal longer than the one the game has";
++
++    fn row(index: u16, stock: &[u8], ours: &[u8]) -> RowFile {
++        let (stock_sha256, sha256) = (sha256_hex(stock), sha256_hex(ours));
++        RowFile {
++            name: format!("row:/{index}-{}-{stock_sha256}-{sha256}.zmt", stock.len()),
++            index,
++            stock_len: stock.len() as u64,
++            stock_sha256,
++            sha256,
++        }
++    }
++    fn chosen(index: u32, size: u64, ours: Option<&[u8]>, stock: Option<&[u8]>) -> Option<Result<Vec<u8>, Refused>> {
++        replacement(
++            &[row(1, STOCK, MODDED)],
++            index,
++            size,
++            |_| ours.map(|b| ("sixm".to_owned(), b.to_vec())),
++            || stock.map(<[u8]>::to_vec),
++        )
++        .map(|r| r.map(|(_, _, bytes)| bytes))
++    }
++
++    #[test]
++    fn a_row_is_replaced_only_when_everything_is_exact() {
++        let len = STOCK.len() as u64;
++        assert_eq!(chosen(1, len, Some(MODDED), Some(STOCK)), Some(Ok(MODDED.to_vec())));
++        assert_eq!(chosen(0x0007_0001, len, Some(MODDED), Some(STOCK)), Some(Ok(MODDED.to_vec())), "the archive's number is in the upper half");
++    }
++    #[test]
++    fn another_row_number_is_not_ours() {
++        let len = STOCK.len() as u64;
++        assert_eq!(chosen(2, len, Some(MODDED), Some(STOCK)), Some(Err(Refused::Place { want: 1 })));
++        assert_eq!(chosen(2, len + 1, Some(MODDED), Some(STOCK)), None);
++    }
++    #[test]
++    fn another_size_is_refused_and_a_different_file_is_not_mentioned() {
++        let rows = [row(1, &[7; 1000], MODDED)];
++        let ask = |size| replacement(&rows, 1, size, |_| panic!("not read"), || panic!("not read"));
++        assert_eq!(ask(1001).unwrap().unwrap_err(), Refused::Size { got: 1001, want: 1000 });
++        assert_eq!(ask(984).unwrap().unwrap_err(), Refused::Size { got: 984, want: 1000 });
++        assert!(ask(5000).is_none());
++    }
++    #[test]
++    fn other_content_of_the_same_size_is_refused() {
++        let mut other = STOCK.to_vec();
++        other[3] ^= 1;
++        let len = STOCK.len() as u64;
++        assert_eq!(chosen(1, len, Some(MODDED), Some(&other)), Some(Err(Refused::Content(sha256_hex(&other)))));
++        assert!(matches!(chosen(1, len, Some(MODDED), Some(&STOCK[..9])), Some(Err(Refused::Content(_)))));
++        assert_eq!(chosen(1, len, Some(MODDED), None), Some(Err(Refused::Unread)));
++    }
++    #[test]
++    fn a_damaged_or_missing_file_of_ours_is_refused_before_the_games_row_is_read() {
++        let rows = [row(1, STOCK, MODDED)];
++        let len = STOCK.len() as u64;
++        for ours in [None, Some(Vec::new()), Some(MODDED[..20].to_vec()), Some([MODDED, b"x"].concat())] {
++            let got = replacement(&rows, 1, len, |_| ours.clone().map(|b| ("sixm".to_owned(), b)), || panic!("not read"));
++            assert!(matches!(got, Some(Err(Refused::OwnFile(_)))));
++        }
++    }
++
++    static HOLDS: Mutex<Vec<u8>> = Mutex::new(Vec::new());
++    static OPENED: AtomicUsize = AtomicUsize::new(0);
++    static CLOSED: AtomicUsize = AtomicUsize::new(0);
++    unsafe extern "system" fn stock_open_row(_this: *mut core::ffi::c_void, _index: u32) -> usize {
++        OPENED.fetch_add(1, Ordering::AcqRel);
++        Box::into_raw(vec![0u8; STREAM_POSITION + 16].into_boxed_slice()) as *mut u8 as usize
++    }
++    unsafe extern "system" fn stock_row_size(_this: *mut core::ffi::c_void, index: u32) -> u64 {
++        if index == 9 { 7 } else { STOCK.len() as u64 }
++    }
++    unsafe extern "system" fn stock_close(_this: *mut core::ffi::c_void, _stream: *mut core::ffi::c_void) -> usize {
++        CLOSED.fetch_add(1, Ordering::AcqRel);
++        0
++    }
++    unsafe extern "system" fn stock_read(
++        _this: *mut core::ffi::c_void,
++        stream: *mut core::ffi::c_void,
++        dest: *mut u8,
++        size: u32,
++    ) -> usize {
++        let holds = HOLDS.lock().unwrap();
++        let cursor = unsafe { (stream as *mut u8).add(STREAM_POSITION) } as *mut usize;
++        let at = unsafe { cursor.read_unaligned() };
++        let n = (size as usize).min(holds.len() - at).min(16);
++        unsafe {
++            std::ptr::copy_nonoverlapping(holds.as_ptr().add(at), dest, n);
++            cursor.write_unaligned(at + n);
++        }
++        n
++    }
++
++    /// The whole route on the real hooks: the exact row is replaced and its new length told; a row with other bytes, and
++    /// the exact row once SixM's file is damaged, come from a stream of the game's that nothing has read from.
++    #[test]
++    fn a_row_is_served_by_its_content() {
++        let dir = tempfile::tempdir().unwrap();
++        let rows = dir.path().join("mods/sixm/data/row");
++        std::fs::create_dir_all(&rows).unwrap();
++        let file = rows.join(&row(4, STOCK, MODDED).name["row:/".len()..]);
++        std::fs::write(&file, MODDED).unwrap();
++        std::fs::write(rows.join("4-40-abc.zmt"), b"not a row's name").unwrap();
++        std::fs::write(rows.join(format!("40-{}.zmt", sha256_hex(STOCK))), b"the first form, without index and own hash").unwrap();
++        let vfs = crate::core::vfs::VfsIndex::build(dir.path(), &crate::core::manifest::TargetContext::gta6_xbox());
++        assert_eq!(vfs.rows(), vec![row(4, STOCK, MODDED)]);
++        *super::super::ACTIVE_VFS.write().unwrap() = Some(Arc::new(vfs));
++        ORIGINAL_OPEN_ROW.store(stock_open_row as *const () as usize, Ordering::Release);
++        ORIGINAL_ROW_SIZE.store(stock_row_size as *const () as usize, Ordering::Release);
++        let read_before = ORIGINAL_READ.swap(stock_read as *const () as usize, Ordering::AcqRel);
++        let close_before = ORIGINAL_CLOSE.swap(stock_close as *const () as usize, Ordering::AcqRel);
++        let device = 0x1000 as *mut core::ffi::c_void;
++        let mut other = STOCK.to_vec();
++        other[3] ^= 1;
++        for (holds, whole, served) in [(STOCK, true, true), (&other[..], true, false), (STOCK, false, false)] {
++            if !whole {
++                std::fs::write(&file, &MODDED[..30]).unwrap();
++            }
++            let gives = if served { MODDED } else { holds };
++            *HOLDS.lock().unwrap() = holds.to_vec();
++            let stream = unsafe { our_open_row(device, 4) };
++            assert_eq!(answered(stream).is_some(), served);
++            let cursor = unsafe { ((stream as *mut u8).add(STREAM_POSITION) as *mut usize).read_unaligned() };
++            assert_eq!(cursor, 0, "the game's stream starts at its beginning");
++            assert_eq!(OPENED.load(Ordering::Acquire) - CLOSED.load(Ordering::Acquire), 1, "only the game's stream is open");
++            assert_eq!(unsafe { our_row_size(device, 4) }, gives.len() as u64);
++            assert_eq!(unsafe { our_row_size(device, 5) }, STOCK.len() as u64);
++            let mut got = Vec::new();
++            loop {
++                let mut part = [0u8; 16];
++                let n = unsafe { our_read(device, stream as *mut _, part.as_mut_ptr(), 16) };
++                if n == 0 {
++                    break;
++                }
++                got.extend_from_slice(&part[..n]);
++            }
++            assert_eq!(got, gives);
++            unsafe { our_close(device, stream as *mut _) };
++            assert_eq!(unsafe { our_row_size(device, 4) }, STOCK.len() as u64);
++        }
++        let before = OPENED.load(Ordering::Acquire);
++        for index in [9u32, 5] {
++            let stream = unsafe { our_open_row(device, index) };
++            assert!(answered(stream).is_none());
++        }
++        assert_eq!(OPENED.load(Ordering::Acquire), before + 2, "a row of another number is opened once, by the game");
++        // Each refusal has its line, once: other content, a damaged file (row 4), and row 5 with row 4's size.
++        *HOLDS.lock().unwrap() = other.clone();
++        std::fs::write(&file, MODDED).unwrap();
++        for _ in 0..2 {
++            unsafe { our_close(device, our_open_row(device, 4) as *mut _) };
++        }
++        let said = SAID.lock().unwrap().clone();
++        assert_eq!(said.len(), 3, "{said:?}");
++        assert!(said[0].contains("SHA-256 is") && said[1].contains("is damaged") && said[2].contains("row 5 is") && said[2].contains("is row 4"));
++        ORIGINAL_READ.store(read_before, Ordering::Release);
++        ORIGINAL_CLOSE.store(close_before, Ordering::Release);
++        *super::super::ACTIVE_VFS.write().unwrap() = None;
++    }
++
++    /// A game whose functions are not the known ones: neither slot changes.
++    #[test]
++    fn row_slots_that_are_not_the_known_functions_are_left_alone() {
++        let code = Box::leak(vec![0x90u8; 64].into_boxed_slice()).as_ptr() as usize;
++        let mut table = vec![code; 0x330 / 8];
++        let before = table.clone();
++        let vtable = table.as_mut_ptr() as usize;
++        assert!(patch_rows(vtable).is_err());
++        // The size function is right, the open function is not: still neither.
++        let mut known = vec![0x90u8; 64];
++        known[..16].copy_from_slice(&ROW_SIZE.signature);
++        let known = Box::leak(known.into_boxed_slice()).as_ptr() as usize;
++        table[ROW_SIZE.at / 8] = known;
++        assert!(patch_rows(vtable).is_err());
++        assert_eq!(table[ROW_SIZE.at / 8], known);
++        assert_eq!(table[OPEN_ROW.at / 8], before[OPEN_ROW.at / 8]);
++    }
++
+     #[test]
+     fn a_slot_pointing_elsewhere_is_refused_and_left_alone() {
+         let mut page = vec![0u8; 0x1000];

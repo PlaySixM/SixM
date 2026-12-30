@@ -1,0 +1,11 @@
+[resource]
+id = "online.progression"
+name = "SixM Online progression"
+version = "1.0.0"
+description = "RP, rank and the versioned SixM Online profile per character, active on an official realm; declares the official realm's isolation check."
+scripts = ["main.lua"]
+config = "config.toml"
+permissions = ["sessions.read", "characters.read", "characters.manage", "characters.data", "economy.read", "sixm.ui.send", "sixm.online.policy", "commands.register"]
+
+[dependencies]
+"gameplay.characters" = "^2.0"

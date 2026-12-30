@@ -1,0 +1,27 @@
+# Texts from the server (online.messages). false: nothing is sent and the page says so.
+enabled = true
+
+# What is kept per character: the newest threads, the newest texts of each, and for how many days without a new text.
+threads = 10          # 1-10
+texts = 8             # 1-8
+keep_days = 14        # 1-90
+
+# One resource can send one player this many texts at once, then one more every refill_s seconds. The rest is dropped
+# and named in the server log.
+burst = 5             # 1-20
+refill_s = 3          # 1-60
+
+# Resources that may send texts. Empty: every resource on the server.
+senders = []
+
+# The words players see. Change them for your language.
+[words]
+title = "Texts"
+empty = "No texts yet"
+off = "Texts are off on this server"
+answered = "You"
+expired = "Too late to answer"
+route = "Set route"
+how = "Answer: /texts"     # the second line on screen; the replies follow it: "Answer: /texts 1 Yes, 2 No"
+none_waiting = "No text is waiting for an answer"
+sent = "Sent"

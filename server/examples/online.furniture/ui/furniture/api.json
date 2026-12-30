@@ -1,0 +1,117 @@
+{
+  "methods": {
+    "online.furniture.session": {"permission": "app.call:online.furniture.session"},
+    "online.furniture.catalogue": {
+      "permission": "app.call:online.furniture.catalogue",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "category": {"type": "string"},
+          "search": {"type": "string"},
+          "page": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "online.furniture.pieces": {
+      "permission": "app.call:online.furniture.pieces",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"page": {"type": "integer", "minimum": 1}}
+      }
+    },
+    "online.furniture.piece": {
+      "permission": "app.call:online.furniture.piece",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {"id": {"type": "integer", "minimum": 1}}
+      }
+    },
+    "online.furniture.place": {
+      "permission": "app.call:online.furniture.place",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["piece", "x", "y", "z"],
+        "properties": {
+          "piece": {"type": "string"},
+          "variant": {"type": "integer", "minimum": 1},
+          "x": {"type": "number"},
+          "y": {"type": "number"},
+          "z": {"type": "number"},
+          "rz": {"type": "number"}
+        }
+      }
+    },
+    "online.furniture.move": {
+      "permission": "app.call:online.furniture.move",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": {"type": "integer", "minimum": 1},
+          "turn": {"type": "number"},
+          "x": {"type": "number"},
+          "y": {"type": "number"},
+          "z": {"type": "number"},
+          "rz": {"type": "number"}
+        }
+      }
+    },
+    "online.furniture.restyle": {
+      "permission": "app.call:online.furniture.restyle",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "variant"],
+        "properties": {"id": {"type": "integer", "minimum": 1}, "variant": {"type": "integer", "minimum": 1}}
+      }
+    },
+    "online.furniture.remove": {
+      "permission": "app.call:online.furniture.remove",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {"id": {"type": "integer", "minimum": 1}}
+      }
+    },
+    "online.furniture.undo": {"permission": "app.call:online.furniture.undo"},
+    "online.furniture.redo": {"permission": "app.call:online.furniture.redo"},
+    "online.furniture.done": {"permission": "app.call:online.furniture.done"},
+    "online.furniture.pointer": {
+      "permission": "app.call:online.furniture.pointer",
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "over": {"type": "boolean"},
+          "x": {"type": "number"},
+          "y": {"type": "number"},
+          "look": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"dx": {"type": "number"}, "dy": {"type": "number"}}
+          },
+          "move": {"type": "string"},
+          "fast": {"type": "boolean"},
+          "mode": {"type": "string"},
+          "model": {"type": "string"},
+          "rz": {"type": "number"},
+          "bottom": {"type": "number"},
+          "selected": {"type": "integer"},
+          "drag": {"type": "integer"},
+          "lift": {"type": "number"}
+        }
+      }
+    },
+    "online.furniture.close": {
+      "permission": "app.call:online.furniture.close",
+      "params": {"type": "object", "additionalProperties": false, "properties": {"then": {"type": "string"}}}
+    }
+  }
+}
